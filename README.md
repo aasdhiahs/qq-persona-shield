@@ -6,16 +6,19 @@ QQ 桥接（qq-bridge）的人设卡、固定操作注释与每轮动态上下�
 - 最新发布 / 更新：https://github.com/aasdhiahs/qq-persona-shield/releases/latest
 - 问题反馈：https://github.com/aasdhiahs/qq-persona-shield/issues
 
-## 安装 / 更新
+## 安装 / 自动更新
 
-插件设置页顶部有 **GitHub 更新** 链接，指向 `releases/latest`。`package.json` 的 `repository`、`homepage`、`bugs` 与 `dsh.install` 都指向本仓库；`dsh.install.tarball` 是稳定的最新发布下载地址：
+从 **v1.0.1** 起内置自动更新。Host 在启动后 12 秒做首次检查，此后每 30 秒看是否到期（默认每 360 分钟检查一次，可在「高级 → GitHub 自动更新」改为 1–1440 分钟或关闭开关），也可以点「立即检查并更新」。它通过公开的 GitHub Releases API 比较 SemVer；只有发现更高版本才下载 tarball，必须通过 GitHub 资产摘要里的 SHA-256 校验、包名/版本检查和路径安全检查，随后备份旧文件并原子替换本插件文件，由 DSH HMR 热重载。设置、统计、更新缓存/备份都在 `~/.dsh/qq-persona-shield/`，不会被更新覆盖；自动更新只维护本插件，不修改 qq-bridge 源码或其他插件。
+
+`package.json` 的 `repository`、`homepage`、`bugs` 与 `dsh.install` 都指向本仓库；`dsh.install.tarball` 是稳定的最新发布下载地址：
 
 ```
 https://github.com/aasdhiahs/qq-persona-shield/releases/latest/download/qq-persona-shield.tgz
 ```
 
 - 新装（DSH NEXT 要求 DSH `^0.3.0-rc.2`、Node ≥ 22）：在插件管理器添加插件，填上面的 `.tgz` 地址；或在仓库目录执行 `node --check index.mjs && node --check client.js` 检查后，以本地包目录安装。
-- 更新：下载新的发布 tarball 或切到新版本 tag 后重装/重载插件；设置保存在 `~/.dsh/qq-persona-shield/settings.json`，升级不会覆盖。更新 Host/Client 代码后按 DSH 的插件重载机制生效（本项目在本机通过 `plugin_manager` 重载验证）。
+- 手动更新：设置页顶部「GitHub 自动更新」可打开 `releases/latest`；在「高级」点「立即检查并更新」也会下载、校验并安装。升级状态记录在 `update.log` / `update.json`，旧文件备份在 `~/.dsh/qq-persona-shield/update-backups/`。
+- 自动更新要求插件源码目录对当前用户可写（本机 `qq-bridge/dsh/bundles/qq-persona-shield` 是可写的 git 工作区；若 DSH 把只读 pnpm 存储链接到 profile，需要可写安装或改用插件管理器更新）。
 - 桥接配套：桥接需在快照中提供 `parts/role`（见下方数据来源）；没有时插件退回整块 `stable`，仍可正常隐身注入，只是不能逐项拆开稳定模块。
 
 ## 设置页

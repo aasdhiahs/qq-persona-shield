@@ -76,6 +76,19 @@ window.__ModuleLoader__.load({
     }
     function fmtChars(n) { n = Number(n) || 0; if (n >= 10000) return (n / 1000).toFixed(1) + 'k'; return String(n); }
     function pct(a, b) { if (!b) return 0; return Math.max(0, Math.min(100, Math.round(a / b * 100))); }
+    function updateLabel(u) {
+      if (!u) return '尚未检查';
+      if (u.checking) return '正在检查 / 更新…';
+      return ({ idle: '尚未检查', checking: '正在检查…', 'up-to-date': '已是最新', updated: '已自动更新', available: '有新版本可用', error: '检查失败' }[u.lastResult] || u.lastResult || '尚未检查');
+    }
+    function updateTone(u) {
+      if (!u) return 'off';
+      if (u.lastResult === 'updated') return 'ok';
+      if (u.lastResult === 'up-to-date') return 'ok';
+      if (u.lastResult === 'error') return 'err';
+      if (u.checking || u.lastResult === 'checking') return 'warn';
+      return 'off';
+    }
 
     var CSS = `
     .qsp-root{--qsp-bg:var(--dsw-alias-bg-base,var(--dsw-alias-bg-layer-1,#f6f5f3));--qsp-card:var(--dsw-alias-bg-layer-1,#fff);--qsp-raised:var(--dsw-alias-bg-layer-2,#f0efec);--qsp-field:var(--dsw-alias-bg-layer-3,var(--dsw-alias-bg-layer-2,#faf9f7));--qsp-fg:var(--dsw-alias-label-primary,#1c1b19);--qsp-muted:var(--dsw-alias-label-secondary,#6b675f);--qsp-faint:var(--dsw-alias-label-tertiary,#918c83);--qsp-line:var(--dsw-alias-border-l2,#e5e1d9);--qsp-line-soft:var(--dsw-alias-border-l1,#efebe4);--qsp-brand:var(--dsw-alias-brand-primary,var(--dsw-alias-button-primary-fill,#3b5bdb));--qsp-brand-ink:var(--dsw-alias-label-primary-foreground,#fff);--qsp-ok:var(--dsw-alias-state-success-primary,#2f7a52);--qsp-warn:var(--dsw-alias-state-warn-primary,#9a6b23);--qsp-err:var(--dsw-alias-state-error-primary,#b54436);--qsp-hover:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.08));color:var(--qsp-fg);font-family:var(--dsw-font-sans,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif);font-size:14px;line-height:1.55;max-width:960px;margin:0 auto;padding:4px 4px 48px;box-sizing:border-box}
@@ -197,6 +210,9 @@ window.__ModuleLoader__.load({
     @keyframes qsp-pulse{0%,100%{opacity:.55}50%{opacity:1}}
     .qsp-toast{position:sticky;bottom:10px;z-index:5;margin:12px 0 0;display:flex;align-items:center;gap:8px;padding:10px 13px;border-radius:11px;font-size:12.5px;font-weight:540;background:var(--qsp-fg);color:var(--qsp-card);box-shadow:0 8px 22px -12px rgba(0,0,0,.45);animation:qsp-in .18s ease}
     .qsp-toast-err{background:var(--qsp-err);color:#fff}
+    .qsp-update-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0}
+    .qsp-input-num{width:110px;text-align:right;font-variant-numeric:tabular-nums}
+    .qsp-update-msg{margin-top:8px}
     @keyframes qsp-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
     .qsp-savebar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:14px}
     .qsp-dirty{font-size:12px;color:var(--qsp-warn);display:flex;align-items:center;gap:5px}
@@ -399,7 +415,7 @@ window.__ModuleLoader__.load({
     }
 
     function AdvancedTab(props) {
-      var data = props.data; var draft = props.draft; var rt = data.runtime || {}; var b = data.bridge || {};
+      var data = props.data; var draft = props.draft; var rt = data.runtime || {}; var b = data.bridge || {}; var u = data.update || null;
       var rows = [
         ['请求钩子', rt.hookInstalled ? '已安装（llm.streamWithRegistration）' : '未安装' + (rt.hookError ? '：' + rt.hookError : '')],
         ['调用统计', '全部 ' + rt.calls + ' 次 · QQ 会话请求 ' + rt.qqRequests + ' 次 · 已注入 ' + rt.injected + ' 次'],
@@ -408,6 +424,29 @@ window.__ModuleLoader__.load({
         ['桥接目录', b.home || '—'], ['角色卡目录', b.rolesDir || '—'], ['快照文件', (b.snapshotFile || '—') + (b.snapshotExists ? '（存在）' : '（不存在）')], ['角色解析器', b.roleEngineReady ? 'role-card.js 已载入' : '未载入（使用原文）'], ['当前桥接角色', b.currentRole || '未识别'], ['本插件设置文件', b.settingsFile || '—'],
       ];
       return h('div', { className: 'qsp-grid' }, [
+        h(Card, { key: 'update', className: 'qsp-card-pad' }, [
+          h(SectionHead, { key: 'head', title: 'GitHub 自动更新', desc: '通过公开的 GitHub Releases 检查本插件的新版本；下载的 npm tarball 必须与 GitHub 报告的 SHA-256 完全一致，再备份并替换插件文件。', icon: 'spark' }),
+          h(ToggleRow, { key: 'auto', title: '自动检查并安装更新', desc: 'Host 启动后 12 秒做首次检查，此后按间隔检查。发现更新会自动下载、校验摘要、备份旧文件并替换；DSH HMR 随后热重载本插件。保留全部设置、统计与会话快照，不触碰桥接或记忆区。', badge: draft.autoUpdate ? '自动' : '手动', checked: !!draft.autoUpdate, onChange: function (v) { props.patch(function (d) { d.autoUpdate = v; }); } }),
+          h('div', { key: 'interval', className: 'qsp-update-row', style: { borderTop: '1px solid var(--qsp-line-soft)', borderBottom: '1px solid var(--qsp-line-soft)' } }, [
+            h('div', { key: 't', style: { flex: 1, minWidth: 180 } }, [h('div', { key: 'l', style: { fontSize: 13, fontWeight: 580 } }, '检查间隔（分钟）'), h('div', { key: 'd', style: { fontSize: 12, color: 'var(--qsp-muted)', marginTop: 2 } }, '范围 1–1440 分钟；默认 360（6 小时）。修改后记得保存。')]),
+            h('input', { key: 'i', type: 'number', className: 'qsp-field qsp-input-num', min: 1, max: 1440, step: 1, value: draft.updateCheckMinutes, 'aria-label': '自动更新检查间隔分钟', onChange: function (e) { var n = Math.round(Number(e.target.value)); props.patch(function (d) { d.updateCheckMinutes = Number.isFinite(n) && n > 0 ? Math.max(1, Math.min(1440, n)) : 360; }); } }),
+            h('span', { key: 'u', style: { fontSize: 12, color: 'var(--qsp-muted)' } }, '分钟'),
+          ]),
+          h('div', { key: 'status', className: 'qsp-kv', style: { marginTop: 10 } }, [
+            h('div', { key: 'cur:k' }, '当前版本'), h('div', { key: 'cur:v' }, 'v' + ((u && u.currentVersion) || '1.0.1')),
+            h('div', { key: 'lat:k' }, 'GitHub 最新版本'), h('div', { key: 'lat:v' }, u && u.latestVersion ? 'v' + u.latestVersion + (u.latestTag ? '（' + u.latestTag + '）' : '') : '尚未检查'),
+            h('div', { key: 'res:k' }, '上次检查结果'), h('div', { key: 'res:v' }, [h('span', { key: 'p', className: 'qsp-pill ' + (updateTone(u) === 'ok' ? 'qsp-pill-on' : updateTone(u) === 'err' ? 'qsp-pill-warn' : 'qsp-pill-off'), style: { height: 22 } }, updateLabel(u)), u && u.lastError ? h('span', { key: 'e', className: 'qsp-err', style: { marginLeft: 8, fontSize: 12 } }, u.lastError) : null]),
+            h('div', { key: 'time:k' }, '上次检查时间'), h('div', { key: 'time:v' }, u && u.lastCheckAt ? fmtTime(u.lastCheckAt) + ' · ' + (u.lastCheckSource === 'auto' ? '自动定时' : u.lastCheckSource === 'manual' ? '手动点击' : u.lastCheckSource) : '尚未检查'),
+            h('div', { key: 'upd:k' }, '最近一次更新'), h('div', { key: 'upd:v' }, u && u.updatedAt ? 'v' + u.fromVersion + ' → v' + u.toVersion + ' · ' + fmtTime(u.updatedAt) + (u.backupDir ? ' · 备份 ' + u.backupDir : '') : '尚无'),
+          ]),
+          h('div', { key: 'actions', className: 'qsp-mt-s', style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } }, [
+            h('button', { key: 'check', type: 'button', className: 'qsp-btn qsp-btn-primary qsp-btn-sm', disabled: !!props.updateBusy || !!(u && u.checking), onClick: props.onCheckUpdate }, [h(Icon, { key: 'i', name: 'reset', size: 13 }), props.updateBusy || (u && u.checking) ? '检查中…' : '立即检查并更新']),
+            h('a', { key: 'page', className: 'qsp-btn qsp-btn-sm', href: UPDATE_URL, target: '_blank', rel: 'noopener noreferrer', style: { textDecoration: 'none' } }, [h(Icon, { key: 'i', name: 'spark', size: 13 }), '打开发布页']),
+            h('span', { key: 'note', className: 'qsp-faint', style: { fontSize: 11.5 } }, '手动检查同样执行下载、摘要校验与安装；自动开关只控制定时检查。'),
+          ]),
+          u && u.lastResult === 'error' ? h('div', { key: 'err', className: 'qsp-update-msg' }, h(Note, { tone: 'err', icon: 'bolt' }, '自动更新失败：' + (u.lastError || '未知错误') + '。插件仍在运行旧版本，稍后会自动重试。')) : null,
+          u && u.lastResult === 'updated' ? h('div', { key: 'done', className: 'qsp-update-msg' }, h(Note, { tone: 'brand', icon: 'check' }, '更新 v' + u.fromVersion + ' → v' + u.toVersion + ' 已写入；若页面仍显示旧版本，DSH HMR 重载完成后会自动刷新。')) : null,
+        ]),
         h(Card, { key: 'diag', className: 'qsp-card-pad' }, [
           h(SectionHead, { title: '运行状态', desc: '只读诊断；刷新状态只重新拉取一次，不改变任何设置。', icon: 'bolt' }),
           h('div', { className: 'qsp-kv' }, rows.map(function (r) { return [h('div', { key: r[0] + ':k' }, r[0]), h('div', { key: r[0] + ':v' }, r[1])]; }).reduce(function (a, b) { return a.concat(b); }, [])),
@@ -432,6 +471,7 @@ window.__ModuleLoader__.load({
       var draftState = useState(null), draft = draftState[0], setDraft = draftState[1];
       var tabState = useState('overview'), tab = tabState[0], setTab = tabState[1];
       var savingState = useState(false), saving = savingState[0], setSaving = savingState[1];
+      var updateBusyState = useState(false), updateBusy = updateBusyState[0], setUpdateBusy = updateBusyState[1];
       var toastState = useState(null), toast = toastState[0], setToast = toastState[1];
       var selState = useState(''), selected = selState[0], setSelected = selState[1];
       var pvState = useState(null), pv = pvState[0], setPv = pvState[1];
@@ -459,6 +499,19 @@ window.__ModuleLoader__.load({
         apiPost('/settings', { settings: draft }).then(function (r) { setData(r); setDraft(clone(r.settings)); setSavedAt(Date.now()); setSaving(false); showToast('已保存，下一轮模型请求立即按新设置注入'); }, function (e) { setSaving(false); showToast('保存失败：' + errText(e), true); });
       }
       function reset() { if (!window.confirm('恢复所有设置为默认值？不会删除快照与角色卡文件。')) return; setSaving(true); apiPost('/reset', {}).then(function (r) { setData(r); setDraft(clone(r.settings)); setSavedAt(Date.now()); setSaving(false); showToast('已恢复默认设置'); }, function (e) { setSaving(false); showToast('恢复失败：' + errText(e), true); }); }
+      function checkUpdate() {
+        if (updateBusy) return; setUpdateBusy(true);
+        apiPost('/update/check', { apply: true }).then(function (r) {
+          setUpdateBusy(false);
+          setData(function (prev) { return prev ? Object.assign({}, prev, { update: r.update || prev.update }) : prev; });
+          var st = r.state || (r.update || {});
+          if (st.lastResult === 'updated') showToast('已下载并安装 v' + st.toVersion + '，DSH 将热重载插件');
+          else if (st.lastResult === 'up-to-date') showToast('已是最新版本 v' + ((r.update && r.update.currentVersion) || st.currentVersion || ''));
+          else if (st.lastResult === 'available') showToast('发现新版本 v' + st.latestVersion + '，已可安装');
+          else if (st.lastResult === 'error') showToast('更新失败：' + (st.lastError || '未知错误'), true);
+          else showToast('更新检查完成：' + updateLabel(r.update));
+        }, function (e) { setUpdateBusy(false); showToast('检查更新失败：' + errText(e), true); });
+      }
       useEffect(function () {
         if (!selected) { setPv(null); return; }
         var cancelled = false; setPv(function (p) { return p && p.sessionId === selected ? p : { loading: true, sessionId: selected }; });
@@ -477,7 +530,7 @@ window.__ModuleLoader__.load({
       else if (tab === 'modules') body = h(ModulesTab, { key: 'tab', data: data, draft: draft, patch: patch });
       else if (tab === 'roles') body = h(RolesTab, { key: 'tab', data: data, draft: draft, patch: patch });
       else if (tab === 'sessions') body = h(SessionsTab, { key: 'tab', data: data, draft: draft, patch: patch, selectedSession: selected, onSelect: setSelected, preview: pv });
-      else body = h(AdvancedTab, { key: 'tab', data: data, draft: draft, patch: patch, reload: function () { reload(false); }, reset: reset, savedAt: savedAt });
+      else body = h(AdvancedTab, { key: 'tab', data: data, draft: draft, patch: patch, reload: function () { reload(false); }, reset: reset, savedAt: savedAt, onCheckUpdate: checkUpdate, updateBusy: updateBusy });
       return h('div', { className: 'qsp-root' }, [
         err ? h('div', { key: 'err', style: { marginBottom: 10 } }, h(Note, { tone: 'err', icon: 'bolt' }, '连接 Host 失败：' + err + '（显示的是上次状态）')) : null,
         h('header', { key: 'hero', className: 'qsp-hero' }, [
@@ -497,7 +550,7 @@ window.__ModuleLoader__.load({
             h('span', { key: 'a', className: 'qsp-chip' }, [h(Icon, { key: 'i', name: 'lock', size: 12 }), '仅请求期 · 不写会话']),
             h('span', { key: 'b', className: 'qsp-chip' }, [h(Icon, { key: 'i', name: 'eye', size: 12 }), '聊天只显示真实对话']),
             h('span', { key: 'c', className: 'qsp-chip' }, [h(Icon, { key: 'i', name: 'layers', size: 12 }), '稳定块 ' + Object.keys(draft.stable).filter(function (k) { return draft.stable[k]; }).length + '/9 · 动态' + (draft.dynamic.enabled ? '开' : '关')]),
-            h('a', { key: 'gh', className: 'qsp-chip qsp-link', href: UPDATE_URL, target: '_blank', rel: 'noopener noreferrer', title: '打开 GitHub 最新发布（v1.0.0）查看更新' }, [h(Icon, { key: 'i', name: 'spark', size: 12 }), 'GitHub 更新 · v1.0.0']),
+            h('a', { key: 'gh', className: 'qsp-chip qsp-link', href: UPDATE_URL, target: '_blank', rel: 'noopener noreferrer', title: '打开 GitHub 最新发布查看更新（当前 v' + ((data.update && data.update.currentVersion) || '1.0.1') + '）' }, [h(Icon, { key: 'i', name: 'spark', size: 12 }), 'GitHub 自动更新 · v' + ((data.update && data.update.currentVersion) || '1.0.1')]),
           ]),
         ]),
         h('nav', { key: 'tabs', className: 'qsp-tabs', role: 'tablist', 'aria-label': '人设隐身注入设置' }, TABS.map(function (t) { return h('button', { key: t.id, type: 'button', role: 'tab', className: 'qsp-tab', 'aria-selected': tab === t.id ? 'true' : 'false', onClick: function () { setTab(t.id); } }, [h(Icon, { key: 'i', name: t.icon, size: 14 }), t.label]); })),

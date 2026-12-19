@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createUpdater } from './updater.mjs';
 
 export const name = 'qq-persona-shield';
 export const inject = ['llm', 'webServer'];
@@ -40,6 +41,8 @@ const DEFAULT_SETTINGS = Object.freeze({
   role: Object.freeze({ mode: 'auto', fixed: '', overrides: {} }),
   custom: Object.freeze({ text: '' }),
   debugLog: false,
+  autoUpdate: true,
+  updateCheckMinutes: 360,
 });
 function defaultsCopy() { return JSON.parse(JSON.stringify(DEFAULT_SETTINGS)); }
 function bool(v, d) { return typeof v === 'boolean' ? v : d; }
@@ -61,8 +64,11 @@ function normalizeSettings(raw) {
   }
   d.custom.text = typeof raw.custom?.text === 'string' ? raw.custom.text.slice(0, 12000) : '';
   d.debugLog = bool(raw.debugLog, d.debugLog);
+  d.autoUpdate = bool(raw.autoUpdate, d.autoUpdate);
+  d.updateCheckMinutes = Math.max(1, Math.min(1440, Number.isFinite(Number(raw.updateCheckMinutes)) ? Math.round(Number(raw.updateCheckMinutes)) : d.updateCheckMinutes));
   return d;
 }
+let updaterInstance = null;
 let settingsCache = null;
 let settingsStamp = '';
 function getSettings() {
@@ -364,7 +370,7 @@ function statePayload() {
     ok: true, settings, defaults: defaultsCopy(), modules: MODULE_KEYS,
     runtime: { hookInstalled: !!stats.hookInstalled, hookError: stats.hookError || '', calls: stats.calls, qqRequests: stats.qqRequests, injected: stats.injected, skippedDisabled: stats.skippedDisabled, skippedPurpose: stats.skippedPurpose, errors: stats.errors, lastAt: stats.lastAt, lastSessionId: stats.lastSessionId, lastKey: stats.lastKey, lastStableChars: stats.lastStableChars, lastDynamicChars: stats.lastDynamicChars, lastNativeChars: stats.lastNativeChars, lastRoleSource: stats.lastRoleSource, now: Date.now() },
     sessions, roles, bridge: { home: BRIDGE_HOME, stateDir: BRIDGE_STATE_DIR, rolesDir: ROLES_DIR, snapshotFile: SNAPSHOT_FILE, snapshotExists: fs.existsSync(SNAPSHOT_FILE), roleEngineReady: !!roleLib, currentRole: currentBridgeRole(), settingsFile: SETTINGS_FILE },
-    uiHiding: true,
+    uiHiding: true, update: updaterInstance ? updaterInstance.status() : null,
   };
 }
 function createHandler() {
@@ -392,6 +398,13 @@ function createHandler() {
         return sendJson(res, 200, { ok: true, preview: pv, settingsApplied: settings });
       }
       if (route === '/roles' && method === 'GET') return sendJson(res, 200, { ok: true, roles: listRoles(), rolesDir: ROLES_DIR });
+      if (route === '/update/state' && method === 'GET') return sendJson(res, 200, { ok: true, update: updaterInstance ? updaterInstance.status() : null });
+      if (route === '/update/check' && method === 'POST') {
+        const body = await readBody(req);
+        if (!updaterInstance) return sendJson(res, 503, { ok: false, error: '更新器尚未初始化' });
+        const st = await updaterInstance.checkAndUpdate({ source: 'manual', apply: body && body.apply !== false });
+        return sendJson(res, 200, { ok: true, update: updaterInstance.status(), state: st });
+      }
       return sendJson(res, 404, { ok: false, error: '未知接口：' + route });
     } catch (error) {
       const code = Number(error?.statusCode) >= 400 && Number(error?.statusCode) < 600 ? Number(error.statusCode) : 500;
@@ -404,10 +417,30 @@ export function apply(ctx) {
   fs.mkdirSync(PLUGIN_DIR, { recursive: true });
   getSettings();
   debugLog(`plugin apply ${new Date().toISOString()} bridge=${BRIDGE_HOME}`);
+  updaterInstance = createUpdater({ pluginDir: PLUGIN_DIR, targetDir: __dirname, readSettings: getSettings, log: debugLog });
   ctx.effect(() => installHook(ctx), 'qq-persona-shield: request hook');
   ctx.effect(() => {
     const dispose = ctx.webServer.register({ kind: 'prefix', path: API_PREFIX, handler: createHandler() });
     return () => { if (typeof dispose === 'function') dispose(); };
   }, 'qq-persona-shield: settings http');
+  ctx.effect(() => {
+    let stopped = false;
+    const autoCheck = async () => {
+      if (stopped) return;
+      const settings = getSettings();
+      if (!settings.autoUpdate) return;
+      const u = updaterInstance.status();
+      if (u.checking) return;
+      const intervalMs = Math.max(1, Number(settings.updateCheckMinutes) || 360) * 60000;
+      if (u.lastCheckAt && Date.now() - u.lastCheckAt < intervalMs) return;
+      await updaterInstance.checkAndUpdate({ source: 'auto', apply: true });
+    };
+    // 首次安装/升级后 12 秒做一次，此后每 30 秒看是否到期（默认 6 小时；设置可调）。
+    const first = setTimeout(() => { void autoCheck(); }, 12000);
+    const timer = setInterval(() => { void autoCheck(); }, 30000);
+    if (typeof first.unref === 'function') first.unref();
+    if (typeof timer.unref === 'function') timer.unref();
+    return () => { stopped = true; clearTimeout(first); clearInterval(timer); };
+  }, 'qq-persona-shield: auto update');
   try { ctx.on('dispose', () => { try { const s = getStats(); s.hookInstalled = false; persistStats(true); } catch { /* ignore */ } }); } catch { /* ignore */ }
 }
