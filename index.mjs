@@ -437,7 +437,12 @@ export function apply(ctx) {
         }
         current.note({ reloadState: 'reloading', reloadError: '', reloadedAt: 0 }, 'reload: requesting HMR profile reconciliation');
         try {
-          const out = await hmr.runExclusive(() => hmr.reconcileProfile([]));
+          // This plugin was itself imported inside an HMR transaction; Node's AsyncLocalStorage
+          // keeps that "executing" marker on timers created from here. Leave the stale context
+          // before asking HMR for a fresh exclusive reconciliation, otherwise runExclusive()
+          // correctly rejects it as a nested transaction ("HMR transactions cannot be nested").
+          const reconcile = () => hmr.runExclusive(() => hmr.reconcileProfile([]));
+          const out = hmr.executing && typeof hmr.executing.exit === 'function' ? await hmr.executing.exit(reconcile) : await reconcile();
           const pending = Array.isArray(out?.pending) ? out.pending.length : 0;
           if (out?.restartReason) current.note({ reloadState: 'restart-required', reloadError: String(out.restartReason), reloadedAt: 0 }, `reload: restart required (${out.restartReason})`);
           else if (pending) current.note({ reloadState: 'pending', reloadError: `${pending} 个模块需要重启后替换`, reloadedAt: 0 }, `reload: ${pending} changed module(s) pending a restart`);

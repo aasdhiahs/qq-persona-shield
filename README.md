@@ -8,7 +8,7 @@ QQ 桥接（qq-bridge）的人设卡、固定操作注释与每轮动态上下�
 
 ## 安装 / 自动更新
 
-从 **v1.0.1** 起内置自动更新；**v1.0.3** 起对 GitHub API 查询与资产下载的瞬时网络失败各重试最多 3 次（700ms / 1800ms 退避），并在 `update.log` 记录详细原因链；**v1.0.5** 起安装完成后主动调用 DSH HMR 服务的 `runExclusive(() => reconcileProfile())` 重载新版 Host/Client（不再只等文件监视器，因为本插件的可写源码目录可能不在自动监视范围内），并把结果写入 `update.json` 的 `reloadState`（`reloaded` / `restart-required` / `unavailable` / `error`），设置页「插件热重载」会显示；若 profile 禁用 HMR 则提示重启 DSH。Host 在启动后 12 秒做首次检查，此后每 30 秒看是否到期（默认每 360 分钟检查一次，可在「高级 → GitHub 自动更新」改为 1–1440 分钟或关闭开关），也可以点「立即检查并更新」。它通过公开的 GitHub Releases API 比较 SemVer；只有发现更高版本才下载 tarball，必须通过 GitHub 资产摘要里的 SHA-256 校验、包名/版本检查和路径安全检查，随后备份旧文件并原子替换本插件文件。设置、统计、更新缓存/备份都在 `~/.dsh/qq-persona-shield/`，不会被更新覆盖；自动更新只维护本插件，不修改 qq-bridge 源码或其他插件。
+从 **v1.0.1** 起内置自动更新；**v1.0.3** 起对 GitHub API 查询与资产下载的瞬时网络失败各重试最多 3 次（700ms / 1800ms 退避），并在 `update.log` 记录详细原因链；**v1.0.5** 起安装完成后主动调用 DSH HMR 服务重载新版 Host/Client（不再只等文件监视器，因为本插件的可写源码目录可能不在自动监视范围内）；**v1.0.7** 修正自更新后的重载：插件模块是在 HMR 事务内导入的，定时器会继承该 AsyncLocalStorage 标记，因此先 `executing.exit(...)` 离开陈旧上下文，再 `runExclusive(() => reconcileProfile([]))`，避免误报“HMR transactions cannot be nested”。结果写入 `update.json` 的 `reloadState`（`reloaded` / `restart-required` / `unavailable` / `error`），设置页「插件热重载」会显示；若 profile 禁用 HMR 则提示重启 DSH。Host 在启动后 12 秒做首次检查，此后每 30 秒看是否到期（默认每 360 分钟检查一次，可在「高级 → GitHub 自动更新」改为 1–1440 分钟或关闭开关），也可以点「立即检查并更新」。它通过公开的 GitHub Releases API 比较 SemVer；只有发现更高版本才下载 tarball，必须通过 GitHub 资产摘要里的 SHA-256 校验、包名/版本检查和路径安全检查，随后备份旧文件并原子替换本插件文件。设置、统计、更新缓存/备份都在 `~/.dsh/qq-persona-shield/`，不会被更新覆盖；自动更新只维护本插件，不修改 qq-bridge 源码或其他插件。
 
 `package.json` 的 `repository`、`homepage`、`bugs` 与 `dsh.install` 都指向本仓库；`dsh.install.tarball` 是稳定的最新发布下载地址：
 
