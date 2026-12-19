@@ -438,7 +438,7 @@ window.__ModuleLoader__.load({
             h('span', { key: 'u', style: { fontSize: 12, color: 'var(--qsp-muted)' } }, '分钟'),
           ]),
           h('div', { key: 'status', className: 'qsp-kv', style: { marginTop: 10 } }, [
-            h('div', { key: 'cur:k' }, '当前版本'), h('div', { key: 'cur:v' }, 'v' + ((u && u.currentVersion) || '1.0.5')),
+            h('div', { key: 'cur:k' }, '当前版本'), h('div', { key: 'cur:v' }, 'v' + ((u && u.currentVersion) || '1.0.6')),
             h('div', { key: 'lat:k' }, 'GitHub 最新版本'), h('div', { key: 'lat:v' }, u && u.latestVersion ? 'v' + u.latestVersion + (u.latestTag ? '（' + u.latestTag + '）' : '') : '尚未检查'),
             h('div', { key: 'res:k' }, '上次检查结果'), h('div', { key: 'res:v' }, [h('span', { key: 'p', className: 'qsp-pill ' + (updateTone(u) === 'ok' ? 'qsp-pill-on' : updateTone(u) === 'err' ? 'qsp-pill-warn' : 'qsp-pill-off'), style: { height: 22 } }, updateLabel(u)), u && u.lastError ? h('span', { key: 'e', className: 'qsp-err', style: { marginLeft: 8, fontSize: 12 } }, u.lastError) : null]),
             h('div', { key: 'time:k' }, '上次检查时间'), h('div', { key: 'time:v' }, u && u.lastCheckAt ? fmtTime(u.lastCheckAt) + ' · ' + (u.lastCheckSource === 'auto' ? '自动定时' : u.lastCheckSource === 'manual' ? '手动点击' : u.lastCheckSource) : '尚未检查'),
@@ -556,7 +556,7 @@ window.__ModuleLoader__.load({
             h('span', { key: 'a', className: 'qsp-chip' }, [h(Icon, { key: 'i', name: 'lock', size: 12 }), '仅请求期 · 不写会话']),
             h('span', { key: 'b', className: 'qsp-chip' }, [h(Icon, { key: 'i', name: 'eye', size: 12 }), '聊天只显示真实对话']),
             h('span', { key: 'c', className: 'qsp-chip' }, [h(Icon, { key: 'i', name: 'layers', size: 12 }), '稳定块 ' + Object.keys(draft.stable).filter(function (k) { return draft.stable[k]; }).length + '/9 · 动态' + (draft.dynamic.enabled ? '开' : '关')]),
-            h('a', { key: 'gh', className: 'qsp-chip qsp-link', href: UPDATE_URL, target: '_blank', rel: 'noopener noreferrer', title: '打开 GitHub 最新发布查看更新（当前 v' + ((data.update && data.update.currentVersion) || '1.0.5') + '）' }, [h(Icon, { key: 'i', name: 'spark', size: 12 }), 'GitHub 自动更新 · v' + ((data.update && data.update.currentVersion) || '1.0.5')]),
+            h('a', { key: 'gh', className: 'qsp-chip qsp-link', href: UPDATE_URL, target: '_blank', rel: 'noopener noreferrer', title: '打开 GitHub 最新发布查看更新（当前 v' + ((data.update && data.update.currentVersion) || '1.0.6') + '）' }, [h(Icon, { key: 'i', name: 'spark', size: 12 }), 'GitHub 自动更新 · v' + ((data.update && data.update.currentVersion) || '1.0.6')]),
           ]),
         ]),
         h('nav', { key: 'tabs', className: 'qsp-tabs', role: 'tablist', 'aria-label': '人设隐身注入设置' }, TABS.map(function (t) { return h('button', { key: t.id, type: 'button', role: 'tab', className: 'qsp-tab', 'aria-selected': tab === t.id ? 'true' : 'false', onClick: function () { setTab(t.id); } }, [h(Icon, { key: 'i', name: t.icon, size: 14 }), t.label]); })),
