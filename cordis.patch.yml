@@ -1,0 +1,6 @@
+# qq-persona-shield bundle patch：插入 QQ 人设隐身注入插件（请求期装订 + 设置页）。
+# 插件只读 qq-bridge/state/system-persona.json；不写会话事件，不注册 system section。
+- insert:
+    - id: qq-persona-shield
+      name: qq-persona-shield
+      config: {}

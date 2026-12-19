@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Persona-shielded injection",
+    "description": "Sends QQ persona cards, fixed notes, and per-round context to the model at request time only — never as visible session messages; configurable per module and per role card."
+  }
+}

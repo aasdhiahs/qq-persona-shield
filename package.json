@@ -1,0 +1,39 @@
+{
+  "name": "qq-persona-shield",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "QQ 人设隐身注入：模型每轮照常收到人设卡、固定规则与动态上下文，聊天界面只显示真实对话；可逐项开关并适配不同角色卡。",
+  "keywords": ["dsh", "dsh-plugin", "qq", "persona", "system-prompt", "privacy"],
+  "license": "MIT",
+  "homepage": "https://github.com/aasdhiahs/qq-persona-shield#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aasdhiahs/qq-persona-shield.git"
+  },
+  "bugs": {
+    "url": "https://github.com/aasdhiahs/qq-persona-shield/issues"
+  },
+  "main": "./index.mjs",
+  "exports": {
+    ".": "./index.mjs",
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": ["index.mjs", "client.js", "cordis.patch.yml", "locale/*.json", "icon.svg", "README.md"],
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": { "platform": "web", "inject": [] },
+    "install": {
+      "preferred": "tarball",
+      "tarball": "https://github.com/aasdhiahs/qq-persona-shield/releases/latest/download/qq-persona-shield.tgz",
+      "git": "https://github.com/aasdhiahs/qq-persona-shield.git",
+      "zip": "https://github.com/aasdhiahs/qq-persona-shield/archive/refs/heads/main.zip"
+    }
+  },
+  "scripts": { "check": "node --check index.mjs && node --check client.js" },
+  "engines": { "node": ">=22", "dsh": "^0.3.0-rc.2" }
+}
