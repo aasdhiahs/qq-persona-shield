@@ -69,6 +69,7 @@ function normalizeSettings(raw) {
   return d;
 }
 let updaterInstance = null;
+let requestUpdateReload = null;
 let settingsCache = null;
 let settingsStamp = '';
 function getSettings() {
@@ -403,6 +404,7 @@ function createHandler() {
         const body = await readBody(req);
         if (!updaterInstance) return sendJson(res, 503, { ok: false, error: '更新器尚未初始化' });
         const st = await updaterInstance.checkAndUpdate({ source: 'manual', apply: body && body.apply !== false });
+        if (st.lastResult === 'updated' && requestUpdateReload) requestUpdateReload(800);
         return sendJson(res, 200, { ok: true, update: updaterInstance.status(), state: st });
       }
       return sendJson(res, 404, { ok: false, error: '未知接口：' + route });
@@ -418,6 +420,38 @@ export function apply(ctx) {
   getSettings();
   debugLog(`plugin apply ${new Date().toISOString()} bridge=${BRIDGE_HOME}`);
   updaterInstance = createUpdater({ pluginDir: PLUGIN_DIR, targetDir: __dirname, readSettings: getSettings, log: debugLog });
+  {
+    let reloadTimer = null;
+    let disposed = false;
+    requestUpdateReload = (delay = 300) => {
+      if (disposed) return;
+      if (reloadTimer) clearTimeout(reloadTimer);
+      reloadTimer = setTimeout(async () => {
+        reloadTimer = null;
+        if (disposed) return;
+        const current = updaterInstance;
+        const hmr = typeof ctx.get === 'function' ? ctx.get('hmr') : undefined;
+        if (!hmr || typeof hmr.runExclusive !== 'function' || typeof hmr.reconcileProfile !== 'function') {
+          current.note({ reloadState: 'unavailable', reloadError: 'HMR 服务不可用，新版将在下次重启 DSH 后加载', reloadedAt: 0 }, 'reload unavailable: HMR service not found; restart DSH to load updated files');
+          return;
+        }
+        current.note({ reloadState: 'reloading', reloadError: '', reloadedAt: 0 }, 'reload: requesting HMR profile reconciliation');
+        try {
+          const out = await hmr.runExclusive(() => hmr.reconcileProfile([]));
+          const pending = Array.isArray(out?.pending) ? out.pending.length : 0;
+          if (out?.restartReason) current.note({ reloadState: 'restart-required', reloadError: String(out.restartReason), reloadedAt: 0 }, `reload: restart required (${out.restartReason})`);
+          else if (pending) current.note({ reloadState: 'pending', reloadError: `${pending} 个模块需要重启后替换`, reloadedAt: 0 }, `reload: ${pending} changed module(s) pending a restart`);
+          else current.note({ reloadState: 'reloaded', reloadError: '', reloadedAt: Date.now() }, 'reload: HMR reconciled the profile and reloaded updated modules');
+        } catch (error) {
+          const detail = String(error && error.message || error);
+          current.note({ reloadState: 'error', reloadError: detail.slice(0, 1000), reloadedAt: 0 }, `reload failed: ${detail}`);
+          debugLog('update HMR reconcile failed: ' + detail);
+        }
+      }, delay);
+      if (typeof reloadTimer.unref === 'function') reloadTimer.unref();
+    };
+    ctx.effect(() => () => { disposed = true; if (reloadTimer) { clearTimeout(reloadTimer); reloadTimer = null; } }, 'qq-persona-shield: updater reload timer');
+  }
   ctx.effect(() => installHook(ctx), 'qq-persona-shield: request hook');
   ctx.effect(() => {
     const dispose = ctx.webServer.register({ kind: 'prefix', path: API_PREFIX, handler: createHandler() });
@@ -433,7 +467,8 @@ export function apply(ctx) {
       if (u.checking) return;
       const intervalMs = Math.max(1, Number(settings.updateCheckMinutes) || 360) * 60000;
       if (u.lastCheckAt && Date.now() - u.lastCheckAt < intervalMs) return;
-      await updaterInstance.checkAndUpdate({ source: 'auto', apply: true });
+      const st = await updaterInstance.checkAndUpdate({ source: 'auto', apply: true });
+      if (st.lastResult === 'updated' && requestUpdateReload) requestUpdateReload(300);
     };
     // 首次安装/升级后 12 秒做一次，此后每 30 秒看是否到期（默认 6 小时；设置可调）。
     const first = setTimeout(() => { void autoCheck(); }, 12000);

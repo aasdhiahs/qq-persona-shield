@@ -141,7 +141,7 @@ export function createUpdater({ pluginDir, targetDir, readSettings, log = () => 
   const cacheDir = path.join(pluginDir, 'update-cache');
   const backupRoot = path.join(pluginDir, 'update-backups');
   const fileLog = (msg) => { try { fs.mkdirSync(pluginDir, { recursive: true }); fs.appendFileSync(path.join(pluginDir, 'update.log'), `[${new Date().toISOString()}] ${msg}\n`, 'utf8'); } catch { /* ignore */ } };
-  const empty = { latestVersion: '', latestTag: '', latestUrl: RELEASE_PAGE, releasePublishedAt: '', lastCheckAt: 0, lastCheckSource: '', lastResult: 'idle', lastError: '', updatedAt: 0, fromVersion: '', toVersion: '', backupDir: '', downloadedAt: 0, checking: false };
+  const empty = { latestVersion: '', latestTag: '', latestUrl: RELEASE_PAGE, releasePublishedAt: '', lastCheckAt: 0, lastCheckSource: '', lastResult: 'idle', lastError: '', updatedAt: 0, fromVersion: '', toVersion: '', backupDir: '', downloadedAt: 0, checking: false, reloadState: '', reloadError: '', reloadedAt: 0 };
   function currentVersion() { try { return String(JSON.parse(fs.readFileSync(path.join(targetDir, 'package.json'), 'utf8')).version || ''); } catch { return ''; } }
   function readState() { try { return { ...empty, ...JSON.parse(fs.readFileSync(stateFile, 'utf8')) }; } catch { return { ...empty }; } }
   function save(patch) { const s = { ...readState(), ...patch }; try { writeJsonAtomic(stateFile, s); } catch { /* ignore */ } return s; }
@@ -243,5 +243,11 @@ export function createUpdater({ pluginDir, targetDir, readSettings, log = () => 
     return lastState;
   }
   function status() { const s = readState(); return { ...s, checking: !!active || s.checking, currentVersion: currentVersion(), autoUpdate: readSettings().autoUpdate !== false, checkMinutes: readSettings().updateCheckMinutes, releasePage: RELEASE_PAGE }; }
-  return { checkAndUpdate, status, currentVersion, stateFile };
+  /** Persist reload outcome written by the Host that requested HMR reconciliation. */
+  function note(patch, logLine) {
+    const next = save(patch); lastState = next;
+    if (logLine) fileLog(logLine);
+    return next;
+  }
+  return { checkAndUpdate, status, currentVersion, stateFile, note };
 }
