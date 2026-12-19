@@ -40,6 +40,17 @@ export function compareSemver(a, b) {
   return 0;
 }
 export function sha256Hex(buffer) { return crypto.createHash('sha256').update(buffer).digest('hex'); }
+function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
+function errorDetail(error) {
+  const bits = []; let cur = error; let depth = 0;
+  while (cur && depth++ < 5) {
+    const part = [cur.name, cur.message, cur.code, cur.errno, cur.syscall, cur.hostname].filter((x) => x !== undefined && x !== '').join(' / ');
+    if (part && !bits.includes(part)) bits.push(part);
+    cur = cur.cause;
+  }
+  return bits.join(' ← ') || String(error);
+}
+function nonRetryable(message) { const e = new Error(message); e.retryable = false; return e; }
 
 function writeJsonAtomic(file, value) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -138,30 +149,58 @@ export function createUpdater({ pluginDir, targetDir, readSettings, log = () => 
   let lastState = readState();
 
   async function fetchLatest() {
-    const signal = AbortSignal.timeout(20000);
-    const res = await fetch(RELEASE_API, { headers: { 'User-Agent': PACKAGE_NAME + '-updater', Accept: 'application/vnd.github+json' }, signal });
-    if (!res.ok) {
-      let detail = ''; try { const j = await res.json(); detail = j && j.message ? `：${j.message}` : ''; } catch { /* ignore */ }
-      throw new Error(`GitHub Releases 查询失败 HTTP ${res.status}${detail}`);
+    let lastError;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        const res = await fetch(RELEASE_API, { headers: { 'User-Agent': PACKAGE_NAME + '-updater', Accept: 'application/vnd.github+json', 'Cache-Control': 'no-cache' }, signal: AbortSignal.timeout(15000) });
+        if (!res.ok) {
+          let detail = ''; try { const j = await res.json(); detail = j && j.message ? `：${j.message}` : ''; } catch { /* ignore */ }
+          const httpError = [408, 429].includes(res.status) || res.status >= 500 ? new Error(`GitHub Releases 查询失败 HTTP ${res.status}${detail}`) : nonRetryable(`GitHub Releases 查询失败 HTTP ${res.status}${detail}`);
+          throw httpError;
+        }
+        const rel = await res.json();
+        if (!rel || !rel.tag_name) throw new Error('GitHub Releases 响应缺少 tag_name');
+        if (rel.draft) throw nonRetryable('最新 release 仍是草稿');
+        if (attempt > 1) fileLog(`release check succeeded on attempt ${attempt}/3`);
+        return rel;
+      } catch (error) {
+        lastError = error;
+        if (error && error.retryable === false) throw error;
+        if (attempt < 3) { fileLog(`release check attempt ${attempt}/3 failed: ${errorDetail(error)}; retrying`); await sleep(attempt === 1 ? 700 : 1800); }
+      }
     }
-    const rel = await res.json();
-    if (!rel || !rel.tag_name) throw new Error('GitHub Releases 响应缺少 tag_name');
-    if (rel.draft) throw new Error('最新 release 仍是草稿');
-    return rel;
+    throw lastError;
   }
   async function downloadAsset(asset, dest) {
     if (!asset || typeof asset.url !== 'string' || !/^https:\/\/api\.github\.com\/repos\/aasdhiahs\/qq-persona-shield\/releases\/assets\/\d+$/.test(asset.url)) throw new Error('更新资产地址异常');
     const expected = String(asset.digest || '').replace(/^sha256:/i, '').toLowerCase();
     if (!/^[a-f0-9]{64}$/.test(expected)) throw new Error('GitHub 未提供资产 SHA-256 摘要，拒绝自动更新');
-    const res = await fetch(asset.url, { headers: { 'User-Agent': PACKAGE_NAME + '-updater', Accept: 'application/octet-stream' }, redirect: 'follow', signal: AbortSignal.timeout(60000) });
-    if (!res.ok) throw new Error(`下载更新包失败 HTTP ${res.status}`);
-    if (Number(res.headers.get('content-length') || 0) > MAX_ASSET_BYTES) throw new Error('更新包过大');
-    const chunks = []; let total = 0; for await (const chunk of res.body) { total += chunk.length; if (total > MAX_ASSET_BYTES) throw new Error('更新包超过大小上限'); chunks.push(Buffer.from(chunk)); }
-    const buf = Buffer.concat(chunks); const actual = sha256Hex(buf);
-    if (actual !== expected) throw new Error(`更新包 SHA-256 不匹配（期望 ${expected.slice(0, 12)}… 实际 ${actual.slice(0, 12)}…）`);
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    const tmp = dest + '.part-' + process.pid; fs.writeFileSync(tmp, buf); fs.renameSync(tmp, dest);
-    return { bytes: buf.length, sha256: actual, buffer: buf };
+    let lastError;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      let res = null;
+      try {
+        // GitHub API asset endpoint answers 302 to release-assets.githubusercontent.com; undici follows it.
+        res = await fetch(asset.url, { headers: { 'User-Agent': PACKAGE_NAME + '-updater', Accept: 'application/octet-stream', 'Cache-Control': 'no-cache' }, redirect: 'follow', signal: AbortSignal.timeout(45000) });
+        if (!res.ok) {
+          const msg = `下载更新包失败 HTTP ${res.status}`;
+          throw [408, 429].includes(res.status) || res.status >= 500 ? new Error(msg) : nonRetryable(msg);
+        }
+        if (Number(res.headers.get('content-length') || 0) > MAX_ASSET_BYTES) throw nonRetryable('更新包过大');
+        const chunks = []; let total = 0; for await (const chunk of res.body) { total += chunk.length; if (total > MAX_ASSET_BYTES) throw nonRetryable('更新包超过大小上限'); chunks.push(Buffer.from(chunk)); }
+        const buf = Buffer.concat(chunks); const actual = sha256Hex(buf);
+        if (actual !== expected) throw nonRetryable(`更新包 SHA-256 不匹配（期望 ${expected.slice(0, 12)}… 实际 ${actual.slice(0, 12)}…）`);
+        fs.mkdirSync(path.dirname(dest), { recursive: true });
+        const tmp = dest + '.part-' + process.pid; fs.writeFileSync(tmp, buf); fs.renameSync(tmp, dest);
+        if (attempt > 1) fileLog(`download succeeded on attempt ${attempt}/3 (${buf.length} bytes sha256=${actual})`);
+        return { bytes: buf.length, sha256: actual, buffer: buf };
+      } catch (error) {
+        lastError = error;
+        try { if (res && res.body && typeof res.body.cancel === 'function') await res.body.cancel(); } catch { /* ignore */ }
+        if (error && error.retryable === false) throw error;
+        if (attempt < 3) { fileLog(`download attempt ${attempt}/3 failed: ${errorDetail(error)}; retrying`); await sleep(attempt === 1 ? 700 : 1800); }
+      }
+    }
+    throw lastError;
   }
 
   async function checkAndUpdate({ source = 'manual', apply = true } = {}) {
@@ -194,7 +233,7 @@ export function createUpdater({ pluginDir, targetDir, readSettings, log = () => 
         fileLog(`applied ${cur} -> ${latest}; files=${res.files.length}; backup=${res.backupDir}; HMR will reload`);
         return st;
       } catch (error) {
-        const message = String(error && error.message || error);
+        const message = errorDetail(error);
         st = save({ lastResult: 'error', lastError: message, checking: false });
         fileLog(`check/update failed: ${message}`);
         return st;
