@@ -30,13 +30,15 @@ DSH → 设置 → **人设隐身注入**（`settings.section`，id `qq-persona-
 - **人设卡**：自动跟随桥接当前角色，或固定使用 `roles/` 下任意一张卡；新增 `roles/<名字>.md` 后自动出现在列表。会话级覆盖优先于全局设置。角色卡由桥接的 `src/role-card.js` 解析（〔一代〕/〔二代〕/〔按需〕标记）。
 - **会话与预览**：每个 QQ 会话的当前角色、字数、会话级角色覆盖；按草稿实时生成稳定段/动态段预览（令牌打码）。
 - **高级**：钩子诊断、日志开关、恢复默认；显示相关目录。
-- **记忆**（仅检测到启用的 dsh-memory 时出现）：查看全部记忆、全文搜索、按库/冷热区筛选、分页、详情、手动新增与删除。未安装或未启用 dsh-memory 时此标签自动隐藏，原有功能完全照常。
+- **记忆已独立**（v1.2.0）：不再放在设置的五标签页里。检测到启用中的 dsh-memory 时，左上角侧栏新增与鲸鱼屋同级的「记忆」入口（`sidebar.panellist`，id `qq-memory`，order 3），点击后中央列整页显示记忆管理（`main` keyed 槽 key `qq-memory`）；dsh-memory 未安装或禁用时不注册这两个槽。设置页始终只有总览/注入内容/人设卡/会话与预览/高级五项。
 
 设置保存在 `~/.dsh/qq-persona-shield/settings.json`（不是 profile 补丁，也不会改写其他插件配置）。运行统计在 `runtime.json`；开启调试只写元数据到 `debug.log`。
 
-## dsh-memory 联动（v1.1.0）
+## dsh-memory 联动（v1.1.0 起；v1.2.0 起独立页面）
 
-`memory-bridge.mjs` 是可选适配层。它在每次请求时通过 DSH `loader.entries()` 查找**当前启用**的 `dsh-memory`，使用该插件已载入模块的公开导出，不写死安装路径，也不把 dsh-memory 加入本插件的必需 `inject`。因此 dsh-memory 缺失、被禁用或卸载时，人设注入与自动更新不受影响；重新启用后页面下一轮状态轮询就会出现「记忆」标签。
+`memory-bridge.mjs` 是可选适配层。它在每次请求时通过 DSH `loader.entries()` 查找**当前启用**的 `dsh-memory`，使用该插件已载入模块的公开导出，不写死安装路径，也不把 dsh-memory 加入本插件的必需 `inject`。因此 dsh-memory 缺失、被禁用或卸载时，人设注入与自动更新不受影响；重新启用后下一轮状态轮询就会注册左上角「记忆」入口和整页内容。
+
+- **左上角入口 / 独立整页（v1.2.0）**：与鲸鱼屋使用同一套宿主插槽：`sidebar.panellist` 注册图标与标签「记忆」，`main` keyed 槽注册整页 `qq-memory`。页面打开后是独立全屏内容（复用.qsp 主题变量，响应式适配窄屏），左侧栏和其它会话入口仍可切换；不再占用设置页标签。客户端每次同步 `/api/qq-persona-shield/state` 的 `memory.available`，不可用时 dispose 这两个注册，恢复时重新注册；当前若正停在 `qq-memory`，会通过 `layout.selectPanel(null)` 返回会话，不留下空白死页。
 
 - **全部范围**：主库 `memory_root`（读取 dsh-memory 自己维护的 `.settings.json` 覆盖值）加上 profile 配置 `banks_file` 中指向的真实分库目录，去重后逐库读取 `INDEX.md` 与 `facts.md` / `faded.md` 正文并合并。实测本机为主库 352 条 + jiejie 分库 101 条 + meimei 空分库 = 453 条。
 - **读取**：Host 接口 `GET /api/qq-persona-shield/memory/list`、`GET /memory/get?scope=…&id=…`；条目保留 dsh-memory 的稳定 ID、主题、摘要、完整正文、理由、标签、置信度、置顶、冷热区、文件、强化次数与时间字段。UI 全文搜索覆盖主题、摘要、正文、理由、标签和 ID；每页 40 条，但可翻完全部，不截断数据。
