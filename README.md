@@ -30,8 +30,22 @@ DSH → 设置 → **人设隐身注入**（`settings.section`，id `qq-persona-
 - **人设卡**：自动跟随桥接当前角色，或固定使用 `roles/` 下任意一张卡；新增 `roles/<名字>.md` 后自动出现在列表。会话级覆盖优先于全局设置。角色卡由桥接的 `src/role-card.js` 解析（〔一代〕/〔二代〕/〔按需〕标记）。
 - **会话与预览**：每个 QQ 会话的当前角色、字数、会话级角色覆盖；按草稿实时生成稳定段/动态段预览（令牌打码）。
 - **高级**：钩子诊断、日志开关、恢复默认；显示相关目录。
+- **记忆**（仅检测到启用的 dsh-memory 时出现）：查看全部记忆、全文搜索、按库/冷热区筛选、分页、详情、手动新增与删除。未安装或未启用 dsh-memory 时此标签自动隐藏，原有功能完全照常。
 
 设置保存在 `~/.dsh/qq-persona-shield/settings.json`（不是 profile 补丁，也不会改写其他插件配置）。运行统计在 `runtime.json`；开启调试只写元数据到 `debug.log`。
+
+## dsh-memory 联动（v1.1.0）
+
+`memory-bridge.mjs` 是可选适配层。它在每次请求时通过 DSH `loader.entries()` 查找**当前启用**的 `dsh-memory`，使用该插件已载入模块的公开导出，不写死安装路径，也不把 dsh-memory 加入本插件的必需 `inject`。因此 dsh-memory 缺失、被禁用或卸载时，人设注入与自动更新不受影响；重新启用后页面下一轮状态轮询就会出现「记忆」标签。
+
+- **全部范围**：主库 `memory_root`（读取 dsh-memory 自己维护的 `.settings.json` 覆盖值）加上 profile 配置 `banks_file` 中指向的真实分库目录，去重后逐库读取 `INDEX.md` 与 `facts.md` / `faded.md` 正文并合并。实测本机为主库 352 条 + jiejie 分库 101 条 + meimei 空分库 = 453 条。
+- **读取**：Host 接口 `GET /api/qq-persona-shield/memory/list`、`GET /memory/get?scope=…&id=…`；条目保留 dsh-memory 的稳定 ID、主题、摘要、完整正文、理由、标签、置信度、置顶、冷热区、文件、强化次数与时间字段。UI 全文搜索覆盖主题、摘要、正文、理由、标签和 ID；每页 40 条，但可翻完全部，不截断数据。
+- **新增**：`POST /memory/add` 用 dsh-memory 导出的 `parseCandidates` 校验候选，再调用与 `memory_remember` 相同的 `rememberCandidate`：遵守真实配额、容量、敏感信息检查、去重与相似更新语义。返回 `created` / `updated` / `deferred` / `duplicate` / `rejected`；重复返回 HTTP 409，待重试队列满返回 429，配额已满而进入待重试队列返回 202，页面都如实提示，不伪造“已新增”。
+- **删除**：`POST /memory/delete` 只接受 UI 的库范围 + dsh-memory 索引中的精确稳定 ID；Host 二次解析当前索引后，在 dsh-memory 自己的 `withArchiveLock` 与心跳保护下，经 `recoverBeforeWrite → prepareTransaction → applyTransaction → commitTransaction(advanceCursor:false)` 一次性从 `INDEX.md` 和对应正文文件移除该条。它是单条硬删除，不是模型侧“忘记/降权”提示；不会改其他条目、归档历史、备份或 pending 队列。UUID 风格新 ID 和旧 `m0001` 风格 ID 都支持。
+- **页面交互**：删除前必须确认，显示主题、ID、库名；提交中禁用重复操作，失败保留原条目与状态，成功后以重新读取的权威列表为准。新增表单支持选目标库、主题、正文、理由、标签（3–6 个）、置信度、置顶；失败保留输入。列表每 20 秒静默刷新，不覆盖新增草稿。
+- **隐私**：记忆正文只在本机 DSH 同源、已鉴权的设置页与 Host API 间传递；不进入 qq-persona-shield 的 `debug.log`、`runtime.json` 或错误响应日志。读取失败不会把可能损坏的半截正文返回给前端。
+
+**依赖契约**：适配器复用 dsh-memory 2.5.0 的导出：`resolveMemoryRoot`、`resolvePluginConfig`、`readIndex`、`readEntry`、`readBodyState`、`parseCandidates`、`rememberCandidate`、`parseIndexTable`、`serializeIndexTable`、`applyBodyChanges`、`hashContent`、`archiveHour`、`withArchiveLock`、`isLockBusyError`、`recoverBeforeWrite`、`prepareTransaction`、`applyTransaction`、`commitTransaction`。dsh-memory 升级若改动这些导出，页面会降级为不可用或返回明确错误，不会退回直接改文件。
 
 ## 数据来源
 
@@ -50,8 +64,9 @@ DSH → 设置 → **人设隐身注入**（`settings.section`，id `qq-persona-
 ## 请求注入约定
 
 - 仅处理 `options.sessionId` 命中快照、`options.purpose === undefined` 的普通对话请求；标题生成、压缩等辅助请求不受影响。
-- 克隆 `options` 与其前导 `system` 消息，不修改冻结的会话消息对象。稳定段放最前，原生系统提示居中，动态段在尾部，以空行分隔。
-- 若某次手写请求没有前导 system 角色消息但带 `options.system`，则拼到该字符串；两者都没有则临时加一条 system 请求消息。
+- 克隆 `options` 与其消息数组，不修改冻结的会话消息对象。**两段式缓存布局**：前导 system 只放稳定段 + 原生系统提示（逐轮不变）；动态上下文作为一条无 id/source 的临时 `user` 请求消息追加到 messages 最末尾，不改写会话日志。这样上一轮真正发出的稳定前缀与会话历史在下一轮仍逐字不变，换时间/天气/情绪不会让前缀缓存整体失效。
+- 若某次手写请求没有前导 system 角色消息但带 `options.system`，稳定段则拼到该字符串；两者都没有则临时加一条 system 请求消息。动态尾仍单独放最后。
+- 历史会话里已经存在的用户消息不改写；桥接侧 `lastRealInputSeq` 持久化水位只把新到的 QQ 消息拼进 user，旧未读不再每轮重发。
 - 原生系统提示（其他插件/预设贡献）保留，不会被覆盖。
 - 钩子临时包裹 `llm` 服务实例的 `streamWithRegistration`，卸载/重载时原样恢复，不修改 `dsh-llm` 文件。
 

@@ -16,6 +16,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createUpdater } from './updater.mjs';
+import { createMemoryIntegration, MemoryError } from './memory-bridge.mjs';
 
 export const name = 'qq-persona-shield';
 export const inject = ['llm', 'webServer'];
@@ -70,6 +71,7 @@ function normalizeSettings(raw) {
 }
 let updaterInstance = null;
 let requestUpdateReload = null;
+let memoryIntegration = null;
 let settingsCache = null;
 let settingsStamp = '';
 function getSettings() {
@@ -237,30 +239,38 @@ function rewriteRequest(options) {
   // 其他插件的原生系统提示（不以【当前角色】开头）原样保留。
   const nativeTrim = nativeText.trim();
   if (/^【当前角色】[^\n]*\n以下是你当前的人格卡，必须照它说话/.test(nativeTrim)) nativeText = '';
-  const segments = [];
-  if (composed.stableText.trim()) segments.push(composed.stableText.replace(/\n+$/, ''));
-  if (nativeText.trim()) segments.push(nativeText);
-  if (composed.dynamicText.trim()) segments.push(composed.dynamicText.trim());
-  const text = segments.join('\n\n');
-  let next;
+  // 缓存友好的两段式布局：
+  //   1) system 前缀只放稳定块 + 原生 system；逐轮变化的部分不得插在对话历史之前。
+  //   2) 动态上下文（时间/天气/未读/记忆等）只在本请求尾部作为临时输入追加，不落会话。
+  // 上一轮真正发给模型的前缀因此在下一轮仍逐字不变，稳定块和既有聊天历史都能命中前缀缓存。
+  // 旧布局把动态块并进最前面的 system，每轮改一个时间就会让后面全部历史缓存失效。
+  const stableSystem = [];
+  if (composed.stableText.trim()) stableSystem.push(composed.stableText.replace(/\n+$/, ''));
+  if (nativeText.trim()) stableSystem.push(nativeText);
+  const systemPrefix = stableSystem.join('\n\n');
+  const dynamicTail = composed.dynamicText.trim();
+  let next = { ...options, messages, [INJECTED_FLAG]: true };
   if (idx >= 0) {
     const old = messages[idx];
-    messages[idx] = { ...old, content: [{ type: 'text', text }] };
-    next = { ...options, messages, [INJECTED_FLAG]: true };
+    // 有稳定内容或刚清掉旧版残留时才替换原生 system；否则保留原对象。
+    if (stableSystem.length || nativeText.trim() === '') messages[idx] = { ...old, content: [{ type: 'text', text: systemPrefix }] };
   } else if (typeof options.system === 'string') {
-    const nativeSystem = options.system;
-    const segs = []; if (composed.stableText.trim()) segs.push(composed.stableText.replace(/\n+$/, '')); if (nativeSystem.trim()) segs.push(nativeSystem); if (composed.dynamicText.trim()) segs.push(composed.dynamicText.trim());
-    next = { ...options, system: segs.join('\n\n'), [INJECTED_FLAG]: true };
-  } else {
-    next = { ...options, messages: [{ role: 'system', content: [{ type: 'text', text }] }, ...messages], [INJECTED_FLAG]: true };
+    if (composed.stableText.trim()) next.system = systemPrefix;
+  } else if (systemPrefix) {
+    messages.unshift({ role: 'system', content: [{ type: 'text', text: systemPrefix }] });
   }
+  if (dynamicTail) {
+    // RequestUserInput：仅用于这一次模型请求的尾部上下文，无 id/source，不写会话事件。
+    messages.push({ role: 'user', content: [{ type: 'text', text: dynamicTail }] });
+  }
+  next = { ...next, messages };
   stats.injected += 1; stats.lastAt = Date.now(); stats.lastSessionId = sid; stats.lastKey = String(rec.key || '');
   stats.lastStableChars = composed.stableText.length; stats.lastDynamicChars = composed.dynamicText.length; stats.lastNativeChars = nativeText.length;
   stats.lastRoleSource = composed.roleSource;
   persistStats();
   let stackHint = '';
   if (settings.debugLog) { try { stackHint = ' stack=' + (new Error().stack || '').split('\n').slice(1, 9).map((s) => s.trim()).join(' <- '); } catch { /* ignore */ } }
-  debugLog(`inject sid=${sid} key=${rec.key || ''} stable=${composed.stableText.length} dynamic=${composed.dynamicText.length} native=${nativeText.length} role=${composed.roleSource}:${composed.roleCard || ''} total=${text.length} nativeHead=${JSON.stringify(nativeText.slice(0, 48))} stableHead=${JSON.stringify(composed.stableText.slice(0, 24))}${stackHint}`);
+  debugLog(`inject sid=${sid} key=${rec.key || ''} layout=cache-tail system=${systemPrefix.length} stable=${composed.stableText.length} dynamicTail=${dynamicTail.length} native=${nativeText.length} role=${composed.roleSource}:${composed.roleCard || ''} total=${systemPrefix.length + dynamicTail.length} nativeHead=${JSON.stringify(nativeText.slice(0, 48))} stableHead=${JSON.stringify(composed.stableText.slice(0, 24))}${stackHint}`);
   return next;
 }
 function diagLine(msg) { try { fs.mkdirSync(PLUGIN_DIR, { recursive: true }); fs.appendFileSync(path.join(PLUGIN_DIR, 'diag.log'), '[' + new Date().toISOString() + '] ' + msg + '\n', 'utf8'); } catch { /* ignore */ } }
@@ -372,6 +382,7 @@ function statePayload() {
     runtime: { hookInstalled: !!stats.hookInstalled, hookError: stats.hookError || '', calls: stats.calls, qqRequests: stats.qqRequests, injected: stats.injected, skippedDisabled: stats.skippedDisabled, skippedPurpose: stats.skippedPurpose, errors: stats.errors, lastAt: stats.lastAt, lastSessionId: stats.lastSessionId, lastKey: stats.lastKey, lastStableChars: stats.lastStableChars, lastDynamicChars: stats.lastDynamicChars, lastNativeChars: stats.lastNativeChars, lastRoleSource: stats.lastRoleSource, now: Date.now() },
     sessions, roles, bridge: { home: BRIDGE_HOME, stateDir: BRIDGE_STATE_DIR, rolesDir: ROLES_DIR, snapshotFile: SNAPSHOT_FILE, snapshotExists: fs.existsSync(SNAPSHOT_FILE), roleEngineReady: !!roleLib, currentRole: currentBridgeRole(), settingsFile: SETTINGS_FILE },
     uiHiding: true, update: updaterInstance ? updaterInstance.status() : null,
+    memory: memoryIntegration ? memoryIntegration.summary() : { available: false, reason: '记忆联动尚未初始化' },
   };
 }
 function createHandler() {
@@ -407,10 +418,34 @@ function createHandler() {
         if (st.lastResult === 'updated' && requestUpdateReload) requestUpdateReload(800);
         return sendJson(res, 200, { ok: true, update: updaterInstance.status(), state: st });
       }
+      if (route === '/memory/list' && method === 'GET') {
+        if (!memoryIntegration) return sendJson(res, 503, { ok: false, code: 'MEMORY_UNAVAILABLE', error: '记忆联动尚未初始化' });
+        return sendJson(res, 200, await memoryIntegration.list());
+      }
+      if (route === '/memory/get' && method === 'GET') {
+        if (!memoryIntegration) return sendJson(res, 503, { ok: false, code: 'MEMORY_UNAVAILABLE', error: '记忆联动尚未初始化' });
+        return sendJson(res, 200, { ok: true, ...(await memoryIntegration.get(String(url.searchParams.get('scope') || 'main'), String(url.searchParams.get('id') || ''))) });
+      }
+      if (route === '/memory/add' && method === 'POST') {
+        if (!memoryIntegration) return sendJson(res, 503, { ok: false, code: 'MEMORY_UNAVAILABLE', error: '记忆联动尚未初始化' });
+        const body = await readBody(req);
+        if (!body || typeof body !== 'object' || Array.isArray(body)) throw new MemoryError('请求体必须是 JSON 对象。', { status: 400, code: 'MEMORY_INVALID' });
+        const result = await memoryIntegration.add(body);
+        if (result.kind === 'duplicate') throw new MemoryError('这条记忆已存在（dsh-memory 判定为重复），没有新增。', { status: 409, code: 'MEMORY_DUPLICATE' });
+        if (result.kind === 'rejected') throw new MemoryError('dsh-memory 的待重试队列已满，新记忆未写入；旧队列保持原样。', { status: 429, code: 'MEMORY_PENDING_FULL' });
+        return sendJson(res, result.kind === 'deferred' ? 202 : 200, { ok: true, result });
+      }
+      if (route === '/memory/delete' && method === 'POST') {
+        if (!memoryIntegration) return sendJson(res, 503, { ok: false, code: 'MEMORY_UNAVAILABLE', error: '记忆联动尚未初始化' });
+        const body = await readBody(req);
+        if (!body || typeof body !== 'object' || Array.isArray(body)) throw new MemoryError('请求体必须是 JSON 对象。', { status: 400, code: 'MEMORY_INVALID' });
+        return sendJson(res, 200, { ok: true, result: await memoryIntegration.remove(String(body.scope || 'main'), String(body.id || '')) });
+      }
       return sendJson(res, 404, { ok: false, error: '未知接口：' + route });
     } catch (error) {
-      const code = Number(error?.statusCode) >= 400 && Number(error?.statusCode) < 600 ? Number(error.statusCode) : 500;
-      return sendJson(res, code, { ok: false, error: String(error?.message || error) });
+      const status = Number(error?.statusCode ?? error?.status);
+      const code = status >= 400 && status < 600 ? status : 500;
+      return sendJson(res, code, { ok: false, error: String(error?.message || error), ...(error?.code ? { code: String(error.code) } : {}) });
     }
   };
 }
@@ -420,6 +455,7 @@ export function apply(ctx) {
   getSettings();
   debugLog(`plugin apply ${new Date().toISOString()} bridge=${BRIDGE_HOME}`);
   updaterInstance = createUpdater({ pluginDir: PLUGIN_DIR, targetDir: __dirname, readSettings: getSettings, log: debugLog });
+  memoryIntegration = createMemoryIntegration(ctx);
   {
     let reloadTimer = null;
     let disposed = false;

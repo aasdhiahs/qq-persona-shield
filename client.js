@@ -48,6 +48,10 @@ window.__ModuleLoader__.load({
       bolt: 'M13 2L4 14h6l-1 8 9-12h-6l1-8z',
       lock: 'M6 11V8a6 6 0 1112 0v3 M5 11h14v10H5V11z M12 15v2',
       check: 'M4.5 12.5l5 5 10-11',
+      book: 'M4 5.5A2.5 2.5 0 016.5 3H12v17H6.5A2.5 2.5 0 004 22V5.5z M20 5.5A2.5 2.5 0 0017.5 3H12v17h5.5A2.5 2.5 0 0120 22V5.5z M7 7.5h2 M7 11h2 M15 7.5h2 M15 11h2',
+      search: 'M10.5 4a6.5 6.5 0 104 11.5L20 21 M10.5 7.5a3 3 0 100 6 3 3 0 000-6z',
+      plus: 'M12 5v14 M5 12h14',
+      trash: 'M4 7h16 M9 3h6l1 4H8l1-4z M6 7l1 14h10l1-14 M10 11v6 M14 11v6',
     };
     function Icon(props) {
       var name = props.name || 'spark'; var size = props.size || 16;
@@ -218,14 +222,45 @@ window.__ModuleLoader__.load({
     .qsp-update-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0}
     .qsp-input-num{width:110px;text-align:right;font-variant-numeric:tabular-nums}
     .qsp-update-msg{margin-top:8px}
+    .qsp-memory-layout{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:12px;align-items:start}
+    .qsp-memory-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+    .qsp-memory-search{flex:1 1 220px;min-width:170px}
+    .qsp-memory-filter{flex:0 1 138px;min-width:104px}
+    .qsp-memory-list{display:flex;flex-direction:column;gap:8px}
+    .qsp-memory-row{position:relative;border:1px solid var(--qsp-line-soft);background:var(--qsp-card);border-radius:13px;padding:12px 13px;cursor:pointer;min-width:0;transition:border-color .15s,background .15s,box-shadow .15s}
+    .qsp-memory-row:hover{background:var(--qsp-hover)}
+    .qsp-memory-row[aria-current="true"]{border-color:var(--qsp-brand);background:color-mix(in srgb,var(--qsp-brand) 5%,var(--qsp-card));box-shadow:0 0 0 1px var(--qsp-brand)}
+    .qsp-memory-row:focus-visible{outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--qsp-brand) 24%,transparent)}
+    .qsp-memory-row-top{display:flex;gap:7px;align-items:center;min-width:0}
+    .qsp-memory-topic{font-weight:630;font-size:13px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .qsp-memory-id{font-family:var(--dsw-font-mono,ui-monospace,Consolas,monospace);font-size:11px;color:var(--qsp-faint);white-space:nowrap}
+    .qsp-memory-summary{font-size:12.5px;color:var(--qsp-muted);line-height:1.6;margin-top:5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+    .qsp-memory-row-foot{display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin-top:8px}
+    .qsp-memory-tag{font-size:10.5px;line-height:1.2;padding:3px 6px;border-radius:6px;background:var(--qsp-raised);border:1px solid var(--qsp-line-soft);color:var(--qsp-muted);white-space:nowrap}
+    .qsp-memory-date{font-size:11px;color:var(--qsp-faint);margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+    .qsp-memory-delete{appearance:none;flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;border:1px solid color-mix(in srgb,var(--qsp-err) 28%,var(--qsp-line));background:color-mix(in srgb,var(--qsp-err) 6%,var(--qsp-card));color:var(--qsp-err);border-radius:8px;padding:4px 7px;font:inherit;font-size:11px;cursor:pointer}
+    .qsp-memory-delete:hover{background:color-mix(in srgb,var(--qsp-err) 12%,var(--qsp-card))}
+    .qsp-memory-delete[disabled]{opacity:.5;cursor:not-allowed}
+    .qsp-memory-pager{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;flex-wrap:wrap}
+    .qsp-memory-detail{position:sticky;top:12px;min-width:0}
+    .qsp-memory-value{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.72;margin:0;padding:12px 14px;border:1px solid var(--qsp-line-soft);border-radius:11px;background:var(--qsp-field);max-height:430px;overflow:auto}
+    .qsp-memory-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px 12px}
+    .qsp-memory-field{display:flex;flex-direction:column;gap:5px;min-width:0}
+    .qsp-memory-field-wide{grid-column:1/-1}
+    .qsp-memory-label{font-size:12px;font-weight:610;color:var(--qsp-fg)}
+    .qsp-memory-help{font-size:11.5px;color:var(--qsp-faint);line-height:1.5}
+    .qsp-memory-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+    .qsp-memory-detail-head{display:flex;gap:8px;align-items:flex-start;margin-bottom:10px}
+    .qsp-memory-detail-title{font-size:15px;font-weight:660;line-height:1.45;overflow-wrap:anywhere;flex:1;min-width:0}
+    .qsp-memory-banner{margin-bottom:10px}
     @keyframes qsp-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
     .qsp-savebar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:14px}
     .qsp-dirty{font-size:12px;color:var(--qsp-warn);display:flex;align-items:center;gap:5px}
     .qsp-divider{height:1px;background:var(--qsp-line-soft);margin:16px 0}
     .qsp-big-toggle{display:flex;align-items:center;gap:12px}
     .qsp-big-toggle .qsp-switch{width:48px;height:28px}.qsp-big-toggle .qsp-switch::after{width:22px;height:22px}.qsp-big-toggle .qsp-switch[aria-checked="true"]::after{transform:translateX(19px)}
-    @media(max-width:760px){.qsp-grid-4{grid-template-columns:repeat(2,minmax(0,1fr))}.qsp-session-layout{grid-template-columns:1fr}.qsp-flow{grid-template-columns:1fr}.qsp-kv{grid-template-columns:112px minmax(0,1fr)}}
-    @media(max-width:560px){.qsp-hero{padding:18px 16px}.qsp-hero-top{flex-wrap:wrap}.qsp-hero-actions{width:100%}.qsp-radio-grid,.qsp-role-grid,.qsp-grid-2{grid-template-columns:1fr}.qsp-tab{flex:0 0 auto}.qsp-h1{font-size:20px}}
+    @media(max-width:760px){.qsp-grid-4{grid-template-columns:repeat(2,minmax(0,1fr))}.qsp-session-layout,.qsp-memory-layout{grid-template-columns:1fr}.qsp-flow{grid-template-columns:1fr}.qsp-kv{grid-template-columns:112px minmax(0,1fr)}.qsp-memory-detail{position:static}}
+    @media(max-width:560px){.qsp-hero{padding:18px 16px}.qsp-hero-top{flex-wrap:wrap}.qsp-hero-actions{width:100%}.qsp-radio-grid,.qsp-role-grid,.qsp-grid-2,.qsp-memory-form{grid-template-columns:1fr}.qsp-tab{flex:0 0 auto}.qsp-h1{font-size:20px}}
     @media(prefers-reduced-motion:reduce){.qsp-root *{animation:none!important;transition:none!important}}
     `;
     // ── atoms ────────────────────────────────────────────────────────────────
@@ -419,6 +454,257 @@ window.__ModuleLoader__.load({
       ]);
     }
 
+    function memoryDay(value) {
+      if (!value) return '—';
+      var d = new Date(value); if (isNaN(d.getTime())) return String(value);
+      var p = function (n) { return String(n).padStart(2, '0'); };
+      return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+    }
+    function memoryTags(text) {
+      var seen = {};
+      return String(text || '').split(/[,，、\n]+/).map(function (t) { return t.trim(); }).filter(function (t) {
+        if (!t || seen[t]) return false; seen[t] = true; return true;
+      });
+    }
+    function blankMemoryForm(scope) {
+      return { scope: scope || 'main', key: '', value: '', reason: '', tags: '', confidence: '中', pin: false };
+    }
+    function MemoryTab(props) {
+      var listState = useState(null), list = listState[0], setList = listState[1];
+      var loadingState = useState(true), loading = loadingState[0], setLoading = loadingState[1];
+      var errorState = useState(''), error = errorState[0], setError = errorState[1];
+      var queryState = useState(''), query = queryState[0], setQuery = queryState[1];
+      var scopeState = useState('all'), scopeFilter = scopeState[0], setScopeFilter = scopeState[1];
+      var zoneState = useState('all'), zoneFilter = zoneState[0], setZoneFilter = zoneState[1];
+      var pageState = useState(1), page = pageState[0], setPage = pageState[1];
+      var selectedState = useState(null), selected = selectedState[0], setSelected = selectedState[1];
+      var addState = useState(false), showAdd = addState[0], setShowAdd = addState[1];
+      var formState = useState(function () { return blankMemoryForm('main'); }), form = formState[0], setForm = formState[1];
+      var formErrState = useState(''), formErr = formErrState[0], setFormErr = formErrState[1];
+      var addingState = useState(false), adding = addingState[0], setAdding = addingState[1];
+      var deletingState = useState(''), deleting = deletingState[0], setDeleting = deletingState[1];
+      var noticeState = useState(null), notice = noticeState[0], setNotice = noticeState[1];
+      var PAGE_SIZE = 40;
+
+      function loadMemories(silent) {
+        if (!silent) setLoading(true);
+        return apiGet('/memory/list').then(function (d) {
+          setList(d); setLoading(false); setError('');
+          if (d && d.available === false) setSelected(null);
+          return d;
+        }, function (e) {
+          setLoading(false); setError(errText(e)); return null;
+        });
+      }
+      useEffect(function () {
+        var alive = true;
+        function pull(silent) {
+          if (!silent) setLoading(true);
+          return apiGet('/memory/list').then(function (d) { if (!alive) return; setList(d); setLoading(false); setError(''); }, function (e) { if (!alive) return; setLoading(false); if (!silent) setError(errText(e)); });
+        }
+        pull(false);
+        var timer = setInterval(function () { pull(true); }, 20000);
+        return function () { alive = false; clearInterval(timer); };
+      }, []);
+
+      var entries = list && Array.isArray(list.entries) ? list.entries : [];
+      var scopes = list && Array.isArray(list.scopes) ? list.scopes : [];
+      var filtered = useMemo(function () {
+        var q = query.trim().toLowerCase();
+        return entries.filter(function (m) {
+          if (scopeFilter !== 'all' && m.scope !== scopeFilter) return false;
+          if (zoneFilter !== 'all' && m.zone !== zoneFilter) return false;
+          if (!q) return true;
+          return [m.id, m.topic, m.key, m.summary, m.value, m.reason, m.scopeLabel, m.zone, (m.tags || []).join(' ')].join('\n').toLowerCase().indexOf(q) >= 0;
+        });
+      }, [entries, query, scopeFilter, zoneFilter]);
+      var pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+      var safePage = Math.min(page, pageCount);
+      var visible = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+      var hotCount = entries.filter(function (m) { return m.zone === 'hot'; }).length;
+      var fadedCount = entries.filter(function (m) { return m.zone === 'faded'; }).length;
+      useEffect(function () { setPage(1); }, [query, scopeFilter, zoneFilter, list && list.total]);
+
+      function patchForm(key, value) { setForm(function (prev) { var next = Object.assign({}, prev); next[key] = value; return next; }); }
+      function openDetail(item) {
+        var key = item.scope + '::' + item.id;
+        setSelected({ key: key, scope: item.scope, id: item.id, data: item, loading: true, error: '' });
+        apiGet('/memory/get?scope=' + encodeURIComponent(item.scope) + '&id=' + encodeURIComponent(item.id)).then(function (r) {
+          setSelected(function (prev) { return prev && prev.key === key ? { key: key, scope: item.scope, id: item.id, data: Object.assign({}, item, r.entry || {}), loading: false, error: '' } : prev; });
+        }, function (e) {
+          setSelected(function (prev) { return prev && prev.key === key ? Object.assign({}, prev, { loading: false, error: errText(e) }) : prev; });
+        });
+      }
+      function deleteMemory(item) {
+        var key = item.scope + '::' + item.id;
+        if (deleting) return;
+        var ok = window.confirm('从 dsh-memory 删除这条记忆？\n\n' + (item.topic || item.key || item.id) + '\nID：' + item.id + ' · 库：' + (item.scopeLabel || item.scope) + '\n\n会通过 dsh-memory 的归档锁与事务，从 INDEX.md 和对应正文文件移除这条记录；不会改动其他记忆。');
+        if (!ok) return;
+        setDeleting(key); setNotice(null);
+        apiPost('/memory/delete', { scope: item.scope, id: item.id }).then(function () {
+          setDeleting(''); setNotice({ text: '已从 ' + (item.scopeLabel || item.scope) + ' 删除「' + (item.topic || item.id) + '」', err: false });
+          if (selected && selected.key === key) setSelected(null);
+          return loadMemories(true);
+        }, function (e) { setDeleting(''); setNotice({ text: '删除失败：' + errText(e), err: true }); });
+      }
+      function submitAdd(ev) {
+        if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+        if (adding) return;
+        var key = form.key.trim(), value = form.value.trim(), tags = memoryTags(form.tags);
+        if (!key) { setFormErr('请填写记忆主题。'); return; }
+        if (!value) { setFormErr('请填写记忆正文。'); return; }
+        if (tags.length < 3 || tags.length > 6) { setFormErr('标签需要 3–6 个，用逗号分隔（当前 ' + tags.length + ' 个）。'); return; }
+        setFormErr(''); setAdding(true); setNotice(null);
+        apiPost('/memory/add', { scope: form.scope || 'main', key: key, value: value, reason: form.reason.trim(), tags: tags, confidence: form.confidence || '中', pin: !!form.pin }).then(function (r) {
+          setAdding(false);
+          var result = r.result || {};
+          if (result.kind === 'deferred') {
+            setNotice({ text: '已交给 dsh-memory，但当前写入配额已满：新记忆暂存在待重试队列，尚未进入正式索引。', err: true });
+            return;
+          }
+          var isUpdate = result.kind === 'updated';
+          var scopeLabel = (scopes.filter(function (s) { return s.id === (form.scope || 'main'); })[0] || {}).label || (form.scope || 'main');
+          setNotice({ text: isUpdate ? 'dsh-memory 判定为更新：已更新既有记忆 ' + result.id + '（' + scopeLabel + '）' : '已新增记忆 ' + result.id + '（' + scopeLabel + '）', err: false });
+          var addedScope = form.scope || 'main';
+          setShowAdd(false); setForm(blankMemoryForm(addedScope));
+          return loadMemories(true).then(function (d) {
+            var found = d && Array.isArray(d.entries) ? d.entries.filter(function (m) { return m.scope === addedScope && m.id === result.id; })[0] : null;
+            if (found) { setSelected({ key: found.scope + '::' + found.id, scope: found.scope, id: found.id, data: found, loading: false, error: '' }); setScopeFilter('all'); setQuery(''); }
+          });
+        }, function (e) { setAdding(false); setFormErr(errText(e)); });
+      }
+
+      if (loading && !list) return h(Card, { className: 'qsp-card-pad' }, [h('div', { key: 'a', className: 'qsp-skeleton', style: { width: '28%', height: 20 } }), h('div', { key: 'b', className: 'qsp-skeleton', style: { width: '82%' } }), h('div', { key: 'c', className: 'qsp-skeleton', style: { width: '64%' } })]);
+      if (!list) return h('div', { className: 'qsp-grid' }, [error ? h(Card, { key: 'err', className: 'qsp-card-pad' }, [h(Note, { tone: 'err', icon: 'bolt' }, '读取记忆列表失败：' + error), h('div', { key: 'a', className: 'qsp-memory-actions' }, h('button', { type: 'button', className: 'qsp-btn qsp-btn-primary qsp-btn-sm', onClick: function () { loadMemories(false); } }, [h(Icon, { key: 'i', name: 'reset', size: 13 }), '重试']))]) : null]);
+      if (list.available === false) return h(Card, { className: 'qsp-card-pad' }, h(Empty, { icon: 'book', title: '未检测到启用的 dsh-memory', desc: list.reason || '安装并启用 dsh-memory 后，这里会自动出现记忆管理；其他功能不受影响。' }));
+
+      var selectedItem = selected || null;
+      var selectedData = selectedItem && selectedItem.data ? selectedItem.data : null;
+      var rows = visible.map(function (m) {
+        var key = m.scope + '::' + m.id;
+        var isDeleting = deleting === key;
+        var active = selectedItem && selectedItem.key === key;
+        return h('div', { key: key, className: 'qsp-memory-row', role: 'button', tabIndex: 0, 'aria-current': active ? 'true' : 'false', title: '点击查看完整记忆', onClick: function () { openDetail(m); }, onKeyDown: function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(m); } } }, [
+          h('div', { key: 'top', className: 'qsp-memory-row-top' }, [
+            h('span', { key: 'topic', className: 'qsp-memory-topic' }, m.topic || m.key || m.id),
+            m.zone === 'faded' ? h('span', { key: 'zone', className: 'qsp-badge qsp-badge-warn' }, '冷区') : h('span', { key: 'zone', className: 'qsp-badge' }, '热区'),
+            m.pin ? h('span', { key: 'pin', className: 'qsp-badge' }, '置顶') : null,
+          ]),
+          h('div', { key: 'sum', className: 'qsp-memory-summary' }, m.value || m.summary || (m.bodyMissing ? '（正文行缺失，仅索引可见）' : '（无正文）')),
+          h('div', { key: 'foot', className: 'qsp-memory-row-foot' }, [
+            h('span', { key: 'scope', className: 'qsp-memory-tag' }, m.scopeLabel || m.scope),
+            h('span', { key: 'id', className: 'qsp-memory-id' }, m.id),
+            h('span', { key: 'conf', className: 'qsp-memory-tag' }, '置信 ' + (m.confidence || '—')),
+          ].concat((m.tags || []).slice(0, 3).map(function (t, i) { return h('span', { key: 'tag-' + i, className: 'qsp-memory-tag' }, t); }), [
+            h('span', { key: 'date', className: 'qsp-memory-date' }, memoryDay(m.updatedAt || m.createdAt)),
+            h('button', { key: 'del', type: 'button', className: 'qsp-memory-delete', disabled: isDeleting || !!deleting, 'aria-label': '删除记忆 ' + (m.topic || m.id), onClick: function (e) { e.stopPropagation(); deleteMemory(m); }, onKeyDown: function (e) { e.stopPropagation(); } }, [h(Icon, { key: 'i', name: isDeleting ? 'reset' : 'trash', size: 12 }), isDeleting ? '删除中…' : '删除']),
+          ])),
+        ]);
+      });
+      var detailView = null;
+      if (!selectedItem) detailView = h(Card, { key: 'detail', className: 'qsp-card-pad qsp-memory-detail' }, h(Empty, { icon: 'book', title: '选择一条记忆查看完整正文', desc: '左侧展示全部记忆。点开任意一条，这里会读取并显示 dsh-memory 的完整正文、理由、标签与时间。' }));
+      else {
+        var dm = selectedData || selectedItem.data || {};
+        var dkey = selectedItem.key;
+        var dDeleting = deleting === dkey;
+        detailView = h(Card, { key: 'detail', className: 'qsp-card-pad qsp-memory-detail' }, [
+          h('div', { key: 'head', className: 'qsp-memory-detail-head' }, [
+            h('div', { key: 'title', className: 'qsp-memory-detail-title' }, dm.topic || dm.key || dm.id || '记忆详情'),
+            h('button', { key: 'del', type: 'button', className: 'qsp-memory-delete', disabled: dDeleting || !!deleting || !dm.scope || !dm.id, onClick: function () { deleteMemory(dm); } }, [h(Icon, { key: 'i', name: dDeleting ? 'reset' : 'trash', size: 12 }), dDeleting ? '删除中…' : '删除这条']),
+          ]),
+          h('div', { key: 'badges', style: { display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 } }, [
+            h('span', { key: 'scope', className: 'qsp-chip' }, dm.scopeLabel || dm.scope || '—'),
+            h('span', { key: 'id', className: 'qsp-chip' }, dm.id || '—'),
+            h('span', { key: 'zone', className: 'qsp-chip' }, dm.zone === 'faded' ? '冷区 · ' + (dm.file || 'faded.md') : '热区 · ' + (dm.file || 'facts.md')),
+            dm.pin ? h('span', { key: 'pin', className: 'qsp-chip' }, '置顶') : null,
+          ]),
+          selectedItem.error ? h('div', { key: 'derr', style: { marginBottom: 10 } }, h(Note, { tone: 'err', icon: 'bolt' }, '最新正文读取失败：' + selectedItem.error + '（下面可能显示列表缓存）')) : null,
+          selectedItem.loading ? h('div', { key: 'dloading', className: 'qsp-faint', style: { fontSize: 11.5, marginBottom: 6 } }, '正在通过 dsh-memory 读取最新正文…') : null,
+          h('div', { key: 'value-label', className: 'qsp-memory-label', style: { marginBottom: 5 } }, '记忆正文'),
+          h('div', { key: 'value', className: 'qsp-memory-value' }, dm.value || '（dsh-memory 的正文文件中没有找到这条记录）'),
+          h('div', { key: 'kv', className: 'qsp-kv', style: { marginTop: 12 } }, [
+            h('div', { key: 'k:k', }, '主题键（key）'), h('div', { key: 'k:v' }, dm.key || '—'),
+            h('div', { key: 'r:k' }, '理由 / 来源'), h('div', { key: 'r:v' }, dm.reason || '—'),
+            h('div', { key: 't:k' }, '标签'), h('div', { key: 't:v' }, (dm.tags || []).length ? (dm.tags || []).join(' · ') : '—'),
+            h('div', { key: 'c:k' }, '置信度'), h('div', { key: 'c:v' }, dm.confidence || '—'),
+            h('div', { key: 'rep:k' }, '强化次数（rep）'), h('div', { key: 'rep:v' }, String(dm.rep == null ? '—' : dm.rep)),
+            h('div', { key: 'cr:k' }, '创建时间'), h('div', { key: 'cr:v' }, memoryDay(dm.createdAt)),
+            h('div', { key: 'lr:k' }, '最近强化'), h('div', { key: 'lr:v' }, memoryDay(dm.lastReinforcedAt)),
+            h('div', { key: 'up:k' }, '正文更新时间'), h('div', { key: 'up:v' }, memoryDay(dm.updatedAt)),
+            dm.eventAt ? h('div', { key: 'ev:k' }, '事件时间') : null, dm.eventAt ? h('div', { key: 'ev:v' }, memoryDay(dm.eventAt)) : null,
+            dm.fadedAt ? h('div', { key: 'fa:k' }, '移入冷区') : null, dm.fadedAt ? h('div', { key: 'fa:v' }, memoryDay(dm.fadedAt)) : null,
+            dm.fadeCandidateAt ? h('div', { key: 'fc:k' }, '移冷候选时间') : null, dm.fadeCandidateAt ? h('div', { key: 'fc:v' }, memoryDay(dm.fadeCandidateAt)) : null,
+          ].filter(Boolean)),
+        ]);
+      }
+
+      return h('div', { className: 'qsp-grid' }, [
+        h('div', { key: 'stats', className: 'qsp-grid qsp-grid-4' }, [
+          h(Stat, { key: 'total', label: '全部记忆', value: String(list.total || entries.length), note: scopes.map(function (s) { return (s.label || s.id) + ' ' + s.count; }).join(' · ') }),
+          h(Stat, { key: 'shown', label: '当前筛选', value: String(filtered.length), note: '搜索与筛选覆盖主题、摘要、正文、理由、标签与 ID' }),
+          h(Stat, { key: 'hot', label: '热区', value: String(hotCount), note: 'facts.md · 活跃召回' }),
+          h(Stat, { key: 'faded', label: '冷区', value: String(fadedCount), note: 'faded.md · 降温但可召回' }),
+        ]),
+        error ? h('div', { key: 'stale', className: 'qsp-memory-banner' }, h(Note, { tone: 'err', icon: 'bolt' }, '刷新记忆列表失败：' + error + '（下面可能是上次结果）')) : null,
+        notice ? h('div', { key: 'notice', className: 'qsp-memory-banner', role: 'status', 'aria-live': 'polite' }, h(Note, { tone: notice.err ? 'warn' : 'brand', icon: notice.err ? 'bolt' : 'check' }, notice.text)) : null,
+        list.errors && list.errors.length ? h('div', { key: 'partial', className: 'qsp-memory-banner' }, h(Note, { tone: 'warn', icon: 'bolt' }, list.errors.map(function (e) { return (e.scope || '记忆库') + '：' + e.message; }).join('；'))) : null,
+        showAdd ? h(Card, { key: 'add', className: 'qsp-card-pad' }, [
+          h(SectionHead, { key: 'head', title: '新增记忆', desc: '交给 dsh-memory 的官方准入逻辑：重复、配额、容量与敏感信息校验都由它决定；成功后重新读取正式索引。', icon: 'plus' }),
+          h('form', { key: 'form', onSubmit: submitAdd }, [
+            h('div', { key: 'grid', className: 'qsp-memory-form' }, [
+              h('label', { key: 'scope', className: 'qsp-memory-field' }, [h('span', { key: 'l', className: 'qsp-memory-label' }, '写入记忆库'), h('select', { key: 'i', className: 'qsp-select', value: form.scope, onChange: function (e) { patchForm('scope', e.target.value); } }, scopes.map(function (s) { return h('option', { key: s.id, value: s.id }, (s.label || s.id) + '（' + s.count + ' 条）'); }))]),
+              h('label', { key: 'conf', className: 'qsp-memory-field' }, [h('span', { key: 'l', className: 'qsp-memory-label' }, '置信度'), h('select', { key: 'i', className: 'qsp-select', value: form.confidence, onChange: function (e) { patchForm('confidence', e.target.value); } }, ['高', '中', '低'].map(function (v) { return h('option', { key: v, value: v }, v); }))]),
+              h('label', { key: 'key', className: 'qsp-memory-field qsp-memory-field-wide' }, [h('span', { key: 'l', className: 'qsp-memory-label' }, '主题（必填）'), h('input', { key: 'i', className: 'qsp-field', value: form.key, maxLength: 4000, placeholder: '例如：发布方式 / 用户偏好', onChange: function (e) { patchForm('key', e.target.value); } })]),
+              h('label', { key: 'value', className: 'qsp-memory-field qsp-memory-field-wide' }, [h('span', { key: 'l', className: 'qsp-memory-label' }, '记忆正文（必填）'), h('textarea', { key: 'i', className: 'qsp-field', value: form.value, maxLength: 4000, rows: 4, placeholder: '想让她长期记住的事实或约定…', onChange: function (e) { patchForm('value', e.target.value); } }), h('span', { key: 'c', className: 'qsp-memory-help', style: { textAlign: 'right' } }, form.value.length + ' / 4000 字')]),
+              h('label', { key: 'tags', className: 'qsp-memory-field qsp-memory-field-wide' }, [h('span', { key: 'l', className: 'qsp-memory-label' }, '标签（必填 · 3–6 个）'), h('input', { key: 'i', className: 'qsp-field', value: form.tags, maxLength: 500, placeholder: '逗号分隔，例如：偏好, 作息, 约定', onChange: function (e) { patchForm('tags', e.target.value); } }), h('span', { key: 'h', className: 'qsp-memory-help' }, '支持中英文逗号、顿号或换行；已识别 ' + memoryTags(form.tags).length + ' 个。')]),
+              h('label', { key: 'reason', className: 'qsp-memory-field qsp-memory-field-wide' }, [h('span', { key: 'l', className: 'qsp-memory-label' }, '理由 / 来源（可选）'), h('input', { key: 'i', className: 'qsp-field', value: form.reason, maxLength: 4000, placeholder: '为什么值得记住，或这条事实从哪里来', onChange: function (e) { patchForm('reason', e.target.value); } })]),
+              h('div', { key: 'pin', className: 'qsp-memory-field qsp-memory-field-wide', style: { flexDirection: 'row', alignItems: 'center', gap: 10 } }, [h(Switch, { key: 's', checked: !!form.pin, label: '置顶新记忆', onChange: function (v) { patchForm('pin', v); } }), h('div', { key: 't' }, [h('div', { key: 'a', className: 'qsp-memory-label' }, '置顶这条记忆'), h('div', { key: 'b', className: 'qsp-memory-help' }, form.pin ? '已置顶：不参与自动移冷与容量淘汰。' : '不置顶：按 dsh-memory 的衰减、移冷与容量规则管理。')])]),
+            ]),
+            formErr ? h('div', { key: 'ferr', style: { marginTop: 10 } }, h(Note, { tone: 'err', icon: 'bolt' }, formErr)) : null,
+            h('div', { key: 'actions', className: 'qsp-memory-actions' }, [
+              h('button', { key: 'save', type: 'submit', className: 'qsp-btn qsp-btn-primary qsp-btn-sm', disabled: adding }, [h(Icon, { key: 'i', name: adding ? 'reset' : 'plus', size: 13 }), adding ? '写入中…' : '写入记忆库']),
+              h('button', { key: 'cancel', type: 'button', className: 'qsp-btn qsp-btn-sm', disabled: adding, onClick: function () { setShowAdd(false); setFormErr(''); } }, '取消'),
+              h('span', { key: 'hint', className: 'qsp-faint', style: { fontSize: 11.5 } }, '实际写入语义由 dsh-memory 决定：相似内容可能更新既有条目，重复内容会被去重拒绝。'),
+            ]),
+          ]),
+        ]) : null,
+        h('div', { key: 'layout', className: 'qsp-memory-layout' }, [
+          h('div', { key: 'left', className: 'qsp-grid' }, [
+            h(Card, { key: 'browser', className: 'qsp-card-pad' }, [
+              h('div', { key: 'head', style: { display: 'flex', gap: 10, alignItems: 'flex-start', flexWrap: 'wrap' } }, [
+                h('div', { key: 'title', style: { flex: '1 1 220px', minWidth: 0 } }, h(SectionHead, { title: '全部记忆', desc: 'dsh-memory ' + (scopes.length > 1 ? '主库与配置分库合计' : '记忆库') + '，只展示由 host 实际读到的条目；正文完整保留原样。', icon: 'book' })),
+                h('div', { key: 'actions', style: { display: 'flex', gap: 7, flexWrap: 'wrap', paddingTop: 2 } }, [
+                  h('button', { key: 'add', type: 'button', className: 'qsp-btn qsp-btn-primary qsp-btn-sm', onClick: function () { var next = !showAdd; setShowAdd(next); setFormErr(''); if (next) setForm(function (prev) { return Object.assign({}, prev, { scope: scopes.some(function (s) { return s.id === prev.scope; }) ? prev.scope : ((scopes[0] && scopes[0].id) || 'main') }); }); } }, [h(Icon, { key: 'i', name: showAdd ? 'reset' : 'plus', size: 13 }), showAdd ? '收起表单' : '新增记忆']),
+                  h('button', { key: 'refresh', type: 'button', className: 'qsp-btn qsp-btn-sm', disabled: loading, onClick: function () { loadMemories(false); } }, [h(Icon, { key: 'i', name: 'reset', size: 13 }), loading ? '读取中…' : '刷新']),
+                ]),
+              ]),
+              h('div', { key: 'toolbar', className: 'qsp-memory-toolbar' }, [
+                h('div', { key: 'search-wrap', className: 'qsp-memory-search', style: { position: 'relative' } }, [
+                  h('span', { key: 'ico', style: { position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--qsp-faint)', pointerEvents: 'none' } }, h(Icon, { name: 'search', size: 14 })),
+                  h('input', { key: 'input', type: 'search', className: 'qsp-field', style: { paddingLeft: 32 }, value: query, placeholder: '搜索主题、摘要、正文、理由、标签、ID…', 'aria-label': '搜索全部记忆', onChange: function (e) { setQuery(e.target.value); } }),
+                ]),
+                h('select', { key: 'scope', className: 'qsp-select qsp-memory-filter', 'aria-label': '按记忆库筛选', value: scopeFilter, onChange: function (e) { setScopeFilter(e.target.value); } }, [h('option', { key: 'all', value: 'all' }, '全部库 · ' + entries.length)].concat(scopes.map(function (s) { return h('option', { key: s.id, value: s.id }, (s.label || s.id) + ' · ' + s.count); }))),
+                h('select', { key: 'zone', className: 'qsp-select qsp-memory-filter', 'aria-label': '按冷热区筛选', value: zoneFilter, onChange: function (e) { setZoneFilter(e.target.value); } }, [h('option', { key: 'all', value: 'all' }, '全部区'), h('option', { key: 'hot', value: 'hot' }, '热区 · ' + hotCount), h('option', { key: 'faded', value: 'faded' }, '冷区 · ' + fadedCount)]),
+              ]),
+              entries.length === 0 ? h(Empty, { key: 'empty', icon: 'book', title: '记忆库还是空的', desc: '点击「新增记忆」手动写入第一条；模型也会通过 dsh-memory 自动沉淀。' }) : null,
+              entries.length > 0 && filtered.length === 0 ? h(Empty, { key: 'nomatch', icon: 'search', title: '没有匹配的记忆', desc: '换一个关键词，或清空筛选条件。' }) : null,
+              rows.length ? h('div', { key: 'rows', className: 'qsp-memory-list' }, rows) : null,
+              filtered.length > 0 ? h('div', { key: 'pager', className: 'qsp-memory-pager' }, [
+                h('span', { key: 'info', className: 'qsp-faint', style: { fontSize: 11.5 } }, '第 ' + ((safePage - 1) * PAGE_SIZE + 1) + '–' + Math.min(safePage * PAGE_SIZE, filtered.length) + ' 条，共 ' + filtered.length + ' 条'),
+                h('div', { key: 'btns', style: { display: 'flex', gap: 6, alignItems: 'center' } }, [
+                  h('button', { key: 'prev', type: 'button', className: 'qsp-btn qsp-btn-sm', disabled: safePage <= 1, onClick: function () { setPage(Math.max(1, safePage - 1)); } }, '上一页'),
+                  h('span', { key: 'num', className: 'qsp-chip' }, safePage + ' / ' + pageCount),
+                  h('button', { key: 'next', type: 'button', className: 'qsp-btn qsp-btn-sm', disabled: safePage >= pageCount, onClick: function () { setPage(Math.min(pageCount, safePage + 1)); } }, '下一页'),
+                ]),
+              ]) : null,
+            ]),
+            h(Note, { key: 'boundary', tone: 'brand', icon: 'lock' }, '联动边界：列表通过 dsh-memory 的索引和正文解析器读取；删除走它的归档锁、恢复检查与日志事务。dsh-memory 未启用时本页自动隐藏，不影响人设隐身注入。记忆正文只在本机同源设置页显示，不写入本插件日志。'),
+          ]),
+          detailView,
+        ]),
+      ]);
+    }
+
     function AdvancedTab(props) {
       var data = props.data; var draft = props.draft; var rt = data.runtime || {}; var b = data.bridge || {}; var u = data.update || null;
       var rows = [
@@ -482,6 +768,7 @@ window.__ModuleLoader__.load({
       var selState = useState(''), selected = selState[0], setSelected = selState[1];
       var pvState = useState(null), pv = pvState[0], setPv = pvState[1];
       var savedAtState = useState(0), savedAt = savedAtState[0], setSavedAt = savedAtState[1];
+      var memoryAvailable = !!(data && data.memory && data.memory.available);
       var toastTimer = useRef(0);
       function showToast(text, isErr) { setToast({ text: text, err: !!isErr }); clearTimeout(toastTimer.current); toastTimer.current = setTimeout(function () { setToast(null); }, 3600); }
       useEffect(function () { return function () { clearTimeout(toastTimer.current); }; }, []);
@@ -524,6 +811,7 @@ window.__ModuleLoader__.load({
         var timer = setTimeout(function () { apiGet('/preview?session=' + encodeURIComponent(selected)).then(function (r) { if (!cancelled) setPv({ sessionId: selected, preview: r.preview }); }, function (e) { if (!cancelled) setPv({ sessionId: selected, error: errText(e) }); }); }, 120);
         return function () { cancelled = true; clearTimeout(timer); };
       }, [selected, JSON.stringify(draft), settingsJson]);
+      useEffect(function () { if (tab === 'memory' && !memoryAvailable) setTab('overview'); }, [tab, memoryAvailable]);
       var loadingView = h('div', { className: 'qsp-root' }, h(Card, { className: 'qsp-card-pad', style: { marginTop: 12 } }, [h('div', { key: 'a', className: 'qsp-skeleton', style: { width: '32%', height: 22 } }), h('div', { key: 'b', className: 'qsp-skeleton', style: { width: '70%' } }), h('div', { key: 'c', className: 'qsp-skeleton', style: { width: '54%' } })]));
       if (loading && !data) return loadingView;
       if (!data) return h('div', { className: 'qsp-root' }, h(Card, { className: 'qsp-card-pad', style: { marginTop: 12 } }, h(Note, { tone: 'err', icon: 'bolt' }, ['设置页无法连接 Host：' + (err || '未知错误'), h('br', { key: 'br' }), h('button', { type: 'button', className: 'qsp-btn qsp-btn-sm qsp-mt-s', onClick: function () { reload(); } }, '重试')])));
@@ -531,11 +819,13 @@ window.__ModuleLoader__.load({
       if (!draft) return loadingView;
       var rt = data.runtime || {}; var active = draft.enabled && rt.hookInstalled;
       var status = active ? ['正在隐身注入', 'qsp-pill-on', 'shield'] : (rt.hookInstalled ? ['总开关已关', 'qsp-pill-warn', 'bolt'] : ['钩子未安装', 'qsp-pill-warn', 'bolt']);
+      var visibleTabs = memoryAvailable ? TABS.concat([{ id: 'memory', label: '记忆', icon: 'book' }]) : TABS;
       var body = null;
       if (tab === 'overview') body = h(OverviewTab, { key: 'tab', data: data, draft: draft, patch: patch });
       else if (tab === 'modules') body = h(ModulesTab, { key: 'tab', data: data, draft: draft, patch: patch });
       else if (tab === 'roles') body = h(RolesTab, { key: 'tab', data: data, draft: draft, patch: patch });
       else if (tab === 'sessions') body = h(SessionsTab, { key: 'tab', data: data, draft: draft, patch: patch, selectedSession: selected, onSelect: setSelected, preview: pv });
+      else if (tab === 'memory' && memoryAvailable) body = h(MemoryTab, { key: 'tab', memory: data.memory });
       else body = h(AdvancedTab, { key: 'tab', data: data, draft: draft, patch: patch, reload: function () { reload(false); }, reset: reset, savedAt: savedAt, onCheckUpdate: checkUpdate, updateBusy: updateBusy });
       return h('div', { className: 'qsp-root' }, [
         err ? h('div', { key: 'err', style: { marginBottom: 10 } }, h(Note, { tone: 'err', icon: 'bolt' }, '连接 Host 失败：' + err + '（显示的是上次状态）')) : null,
@@ -556,10 +846,10 @@ window.__ModuleLoader__.load({
             h('span', { key: 'a', className: 'qsp-chip' }, [h(Icon, { key: 'i', name: 'lock', size: 12 }), '仅请求期 · 不写会话']),
             h('span', { key: 'b', className: 'qsp-chip' }, [h(Icon, { key: 'i', name: 'eye', size: 12 }), '聊天只显示真实对话']),
             h('span', { key: 'c', className: 'qsp-chip' }, [h(Icon, { key: 'i', name: 'layers', size: 12 }), '稳定块 ' + Object.keys(draft.stable).filter(function (k) { return draft.stable[k]; }).length + '/9 · 动态' + (draft.dynamic.enabled ? '开' : '关')]),
-            h('a', { key: 'gh', className: 'qsp-chip qsp-link', href: UPDATE_URL, target: '_blank', rel: 'noopener noreferrer', title: '打开 GitHub 最新发布查看更新（当前 v' + ((data.update && data.update.currentVersion) || '1.0.8') + '）' }, [h(Icon, { key: 'i', name: 'spark', size: 12 }), 'GitHub 自动更新 · v' + ((data.update && data.update.currentVersion) || '1.0.8')]),
+            h('a', { key: 'gh', className: 'qsp-chip qsp-link', href: UPDATE_URL, target: '_blank', rel: 'noopener noreferrer', title: '打开 GitHub 最新发布查看更新（当前 v' + ((data.update && data.update.currentVersion) || '1.1.0') + '）' }, [h(Icon, { key: 'i', name: 'spark', size: 12 }), 'GitHub 自动更新 · v' + ((data.update && data.update.currentVersion) || '1.1.0')]),
           ]),
         ]),
-        h('nav', { key: 'tabs', className: 'qsp-tabs', role: 'tablist', 'aria-label': '人设隐身注入设置' }, TABS.map(function (t) { return h('button', { key: t.id, type: 'button', role: 'tab', className: 'qsp-tab', 'aria-selected': tab === t.id ? 'true' : 'false', onClick: function () { setTab(t.id); } }, [h(Icon, { key: 'i', name: t.icon, size: 14 }), t.label]); })),
+        h('nav', { key: 'tabs', className: 'qsp-tabs', role: 'tablist', 'aria-label': '人设隐身注入设置' }, visibleTabs.map(function (t) { return h('button', { key: t.id, type: 'button', role: 'tab', className: 'qsp-tab', 'aria-selected': tab === t.id ? 'true' : 'false', onClick: function () { setTab(t.id); } }, [h(Icon, { key: 'i', name: t.icon, size: 14 }), t.label]); })),
         body,
         dirty ? h('div', { key: 'savebar', className: 'qsp-savebar' }, [h('span', { key: 'd', className: 'qsp-dirty' }, [h(Icon, { key: 'i', name: 'bolt', size: 13 }), '有未保存的更改']), h('div', { key: 'b', style: { display: 'flex', gap: 8 } }, [h('button', { key: 'r', type: 'button', className: 'qsp-btn qsp-btn-ghost qsp-btn-sm', onClick: function () { setDraft(clone(data.settings)); showToast('已放弃未保存的更改'); } }, '放弃更改'), h('button', { key: 's', type: 'button', className: 'qsp-btn qsp-btn-primary qsp-btn-sm', disabled: saving, onClick: save }, [h(Icon, { key: 'i', name: 'save', size: 13 }), '保存并生效'])])]) : null,
         toast ? h('div', { key: 'toast', className: cx('qsp-toast', toast.err && 'qsp-toast-err'), role: 'status', 'aria-live': 'polite' }, [h(Icon, { key: 'i', name: toast.err ? 'bolt' : 'check', size: 14 }), toast.text]) : null,

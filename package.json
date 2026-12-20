@@ -1,6 +1,6 @@
 {
   "name": "qq-persona-shield",
-  "version": "1.0.8",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "QQ 人设隐身注入：模型每轮照常收到人设卡、固定规则与动态上下文，聊天界面只显示真实对话；可逐项开关并适配不同角色卡。",
@@ -23,7 +23,7 @@
     "./icon": "./icon.svg",
     "./package.json": "./package.json"
   },
-  "files": ["index.mjs", "updater.mjs", "client.js", "cordis.patch.yml", "locale/*.json", "icon.svg", "README.md"],
+  "files": ["index.mjs", "updater.mjs", "memory-bridge.mjs", "client.js", "cordis.patch.yml", "locale/*.json", "icon.svg", "README.md"],
   "dsh": {
     "bundle": { "patch": "./cordis.patch.yml" },
     "client": { "platform": "web", "inject": [] },
