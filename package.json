@@ -1,6 +1,6 @@
 {
   "name": "qq-persona-shield",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "type": "module",
   "description": "QQ 人设隐身注入：模型每轮照常收到人设卡、固定规则与动态上下文，聊天界面只显示真实对话；可逐项开关并适配不同角色卡。",

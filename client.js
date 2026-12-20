@@ -18,6 +18,8 @@ window.__ModuleLoader__.load({
     var REPO_URL = 'https://github.com/aasdhiahs/qq-persona-shield';
     var UPDATE_URL = REPO_URL + '/releases/latest';
     var MEMORY_PANEL_ID = 'qq-memory';
+    var MEMORY_PANEL_LABEL = '记忆库';
+    var MEMORY_PANEL_KICKER = 'DSH · MEMORY ARCHIVE';
     var MODULE_META = [
       { key: 'persona', label: '人设卡内容', desc: '角色卡标题与正文——人格、语气、表达习惯和关系分寸的核心来源。', badge: '核心' },
       { key: 'identity', label: '身份说明', desc: 'QQ 昵称与账号；让模型知道别人 @、叫名字或引用时指的就是自己。' },
@@ -703,7 +705,7 @@ window.__ModuleLoader__.load({
                 ]),
               ]) : null,
             ]),
-            h(Note, { key: 'boundary', tone: 'brand', icon: 'lock' }, '联动边界：列表通过 dsh-memory 的索引和正文解析器读取；删除走它的归档锁、恢复检查与日志事务。dsh-memory 未启用时本页自动隐藏，不影响人设隐身注入。记忆正文只在本机同源设置页显示，不写入本插件日志。'),
+            h(Note, { key: 'boundary', tone: 'brand', icon: 'lock' }, '联动边界：列表通过 dsh-memory 的索引和正文解析器读取；删除走它的归档锁、恢复检查与日志事务。dsh-memory 未启用时本页自动隐藏，不影响人设隐身注入。记忆正文只在本机同源页面显示，不写入本插件日志。'),
           ]),
           detailView,
         ]),
@@ -713,17 +715,12 @@ window.__ModuleLoader__.load({
     function MemoryTab(props) {
       var p = props || {};
       return h('div', { className: 'qsp-memory-page' }, [
-        p.embedded ? h('div', { key: 'embedded', className: 'qsp-memory-embedded', style: { display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12, padding: '9px 12px', border: '1px solid var(--qsp-line)', borderRadius: 12, background: 'var(--qsp-raised)', fontSize: 12 }, role: 'note' }, [
-          h(Icon, { key: 'i', name: 'book', size: 14 }),
-          h('span', { key: 't' }, '记忆已搬到左上角独立的「记忆」页面。这里保留入口，聊天时也能顺手管理。'),
-          h('button', { key: 'open', type: 'button', className: 'qsp-btn qsp-btn-sm', onClick: function () { try { if (p.onOpenStandalone) p.onOpenStandalone(); } catch (e) { /* ignore */ } } }, '去记忆页面'),
-        ]) : null,
         h('header', { key: 'hero', className: 'qsp-hero qsp-memory-hero' }, [
           h('div', { key: 'top', className: 'qsp-hero-top' }, [
             h('div', { key: 'mark', className: 'qsp-mark' }, h(Icon, { name: 'book', size: 23, strokeWidth: 1.8 })),
             h('div', { key: 'title', className: 'qsp-hero-title' }, [
-              h('div', { key: 'k', className: 'qsp-kicker' }, 'DSH · LONG-TERM MEMORY'),
-              h('h1', { key: 'h', className: 'qsp-h1' }, '记忆'),
+              h('div', { key: 'k', className: 'qsp-kicker' }, MEMORY_PANEL_KICKER),
+              h('h1', { key: 'h', className: 'qsp-h1' }, MEMORY_PANEL_LABEL),
               h('p', { key: 's', className: 'qsp-sub' }, '查看全部长期记忆、搜索正文、手动新增与删除。只在本机同源页面显示，由 dsh-memory 的索引与事务托管。'),
             ]),
           ]),
@@ -751,7 +748,7 @@ window.__ModuleLoader__.load({
             h('span', { key: 'u', style: { fontSize: 12, color: 'var(--qsp-muted)' } }, '分钟'),
           ]),
           h('div', { key: 'status', className: 'qsp-kv', style: { marginTop: 10 } }, [
-            h('div', { key: 'cur:k' }, '当前版本'), h('div', { key: 'cur:v' }, 'v' + ((u && u.currentVersion) || '1.2.0')),
+            h('div', { key: 'cur:k' }, '当前版本'), h('div', { key: 'cur:v' }, 'v' + ((u && u.currentVersion) || '1.2.1')),
             h('div', { key: 'lat:k' }, 'GitHub 最新版本'), h('div', { key: 'lat:v' }, u && u.latestVersion ? 'v' + u.latestVersion + (u.latestTag ? '（' + u.latestTag + '）' : '') : '尚未检查'),
             h('div', { key: 'res:k' }, '上次检查结果'), h('div', { key: 'res:v' }, [h('span', { key: 'p', className: 'qsp-pill ' + (updateTone(u) === 'ok' ? 'qsp-pill-on' : updateTone(u) === 'err' ? 'qsp-pill-warn' : 'qsp-pill-off'), style: { height: 22 } }, updateLabel(u)), u && u.lastError ? h('span', { key: 'e', className: 'qsp-err', style: { marginLeft: 8, fontSize: 12 } }, u.lastError) : null]),
             h('div', { key: 'time:k' }, '上次检查时间'), h('div', { key: 'time:v' }, u && u.lastCheckAt ? fmtTime(u.lastCheckAt) + ' · ' + (u.lastCheckSource === 'auto' ? '自动定时' : u.lastCheckSource === 'manual' ? '手动点击' : u.lastCheckSource) : '尚未检查'),
@@ -845,7 +842,7 @@ window.__ModuleLoader__.load({
       var memoryAvailable = !!(data && data.memory && data.memory.available);
       var rt = data.runtime || {}; var active = draft.enabled && rt.hookInstalled;
       var status = active ? ['正在隐身注入', 'qsp-pill-on', 'shield'] : (rt.hookInstalled ? ['总开关已关', 'qsp-pill-warn', 'bolt'] : ['钩子未安装', 'qsp-pill-warn', 'bolt']);
-      var visibleTabs = memoryAvailable && props.legacyMemoryTab === true ? TABS.concat([{ id: 'memory', label: '记忆', icon: 'book' }]) : TABS;
+      var visibleTabs = memoryAvailable && props.legacyMemoryTab === true ? TABS.concat([{ id: 'memory', label: MEMORY_PANEL_LABEL, icon: 'book' }]) : TABS;
       var body = null;
       if (tab === 'memory' && props.legacyMemoryTab === true && props.route === 'legacy-memory') body = h(MemoryTab, { key: 'tab', memory: data.memory, embedded: true });
       else if (tab === 'overview') body = h(OverviewTab, { key: 'tab', data: data, draft: draft, patch: patch });
@@ -872,7 +869,7 @@ window.__ModuleLoader__.load({
             h('span', { key: 'a', className: 'qsp-chip' }, [h(Icon, { key: 'i', name: 'lock', size: 12 }), '仅请求期 · 不写会话']),
             h('span', { key: 'b', className: 'qsp-chip' }, [h(Icon, { key: 'i', name: 'eye', size: 12 }), '聊天只显示真实对话']),
             h('span', { key: 'c', className: 'qsp-chip' }, [h(Icon, { key: 'i', name: 'layers', size: 12 }), '稳定块 ' + Object.keys(draft.stable).filter(function (k) { return draft.stable[k]; }).length + '/9 · 动态' + (draft.dynamic.enabled ? '开' : '关')]),
-            h('a', { key: 'gh', className: 'qsp-chip qsp-link', href: UPDATE_URL, target: '_blank', rel: 'noopener noreferrer', title: '打开 GitHub 最新发布查看更新（当前 v' + ((data.update && data.update.currentVersion) || '1.2.0') + '）' }, [h(Icon, { key: 'i', name: 'spark', size: 12 }), 'GitHub 自动更新 · v' + ((data.update && data.update.currentVersion) || '1.2.0')]),
+            h('a', { key: 'gh', className: 'qsp-chip qsp-link', href: UPDATE_URL, target: '_blank', rel: 'noopener noreferrer', title: '打开 GitHub 最新发布查看更新（当前 v' + ((data.update && data.update.currentVersion) || '1.2.1') + '）' }, [h(Icon, { key: 'i', name: 'spark', size: 12 }), 'GitHub 自动更新 · v' + ((data.update && data.update.currentVersion) || '1.2.1')]),
           ]),
         ]),
         h('nav', { key: 'tabs', className: 'qsp-tabs', role: 'tablist', 'aria-label': '人设隐身注入设置' }, visibleTabs.map(function (t) { return h('button', { key: t.id, type: 'button', role: 'tab', className: 'qsp-tab', 'aria-selected': tab === t.id ? 'true' : 'false', onClick: function () { setTab(t.id); } }, [h(Icon, { key: 'i', name: t.icon, size: 14 }), t.label]); })),
@@ -919,7 +916,7 @@ window.__ModuleLoader__.load({
           if (available && !panelsRegistered) {
             panelsRegistered = true;
             navDisposer = ctx.slots.inject('sidebar.panellist', function () {
-              return ctx.slots.register({ name: 'sidebar.panellist', id: MEMORY_PANEL_ID, order: 3, label: function () { return '记忆'; } }, function (props) { return h(MemoryNavIcon, props || {}); });
+              return ctx.slots.register({ name: 'sidebar.panellist', id: MEMORY_PANEL_ID, order: 3, label: function () { return MEMORY_PANEL_LABEL; } }, function (props) { return h(MemoryNavIcon, props || {}); });
             });
             mainDisposer = ctx.slots.inject('main', function () {
               return ctx.slots.register({ name: 'main', key: MEMORY_PANEL_ID }, function (props) { return h(MemoryStandalonePage, props || {}); });
